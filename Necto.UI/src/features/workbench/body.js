@@ -128,10 +128,18 @@ export function buildNonJsonBody(operation, draft, type) {
         throw new Error(`${row.name} is required.`)
       if (type === 'application/x-www-form-urlencoded' && row.kind === 'file')
         throw new Error('File uploads require multipart/form-data.')
+      const partType = type === 'multipart/form-data'
+        ? operation.requestBody?.content?.[type]?.encoding?.[row.name]?.contentType
+        : undefined
       for (const value of values) {
-        if (value instanceof Blob)
+        if (partType && /^[\w!#$&^.+-]+\/[\w!#$&^.+-]+(?: *;[^\r\n,]+)?$/.test(partType)) {
+          const part = new Blob([value], { type: partType })
+          result.append(row.name, part, value instanceof Blob ? value.name ?? 'upload.bin' : '')
+        } else if (value instanceof Blob) {
           result.append(row.name, value, value.name ?? 'upload.bin')
-        else result.append(row.name, String(value))
+        } else {
+          result.append(row.name, String(value))
+        }
       }
     }
     return result
