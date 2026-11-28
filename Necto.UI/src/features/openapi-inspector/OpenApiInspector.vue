@@ -15,7 +15,16 @@ const feedback = ref('')
 const operationPath = computed(() => context.value?.document
   ? findOperationPath(context.value, context.value.path, context.value.method)
   : null)
-const scopePath = computed(() => scope.value === 'document' ? [] : operationPath.value)
+const callbacksPath = computed(() => operationPath.value && [...operationPath.value, 'callbacks'])
+const hasCallbacks = computed(() => callbacksPath.value &&
+  Object.keys(valueAtPath(context.value?.document, callbacksPath.value) ?? {}).length > 0)
+const hasWebhooks = computed(() => Object.keys(context.value?.document?.webhooks ?? {}).length > 0)
+const scopePath = computed(() => {
+  if (scope.value === 'document') return []
+  if (scope.value === 'callbacks') return callbacksPath.value
+  if (scope.value === 'webhooks') return ['webhooks']
+  return operationPath.value
+})
 const location = ref(null)
 const referenceSource = ref(null)
 const referenceHistory = ref([])
@@ -231,6 +240,10 @@ defineExpose({ open })
             @click="setScope('operation')">{{ context.method.toUpperCase() }} {{ context.path }}</button>
           <button type="button" class="secondary" :aria-pressed="scope === 'document'"
             @click="setScope('document')">Whole document</button>
+          <button v-if="hasCallbacks" type="button" class="secondary" :aria-pressed="scope === 'callbacks'"
+            @click="setScope('callbacks')">Operation callbacks</button>
+          <button v-if="hasWebhooks" type="button" class="secondary" :aria-pressed="scope === 'webhooks'"
+            @click="setScope('webhooks')">Webhooks</button>
         </div>
         <form class="inspector-search" @submit.prevent="nextMatch(1)">
           <input v-model="query" type="search" aria-label="Search OpenAPI" placeholder="Find keys or values"
