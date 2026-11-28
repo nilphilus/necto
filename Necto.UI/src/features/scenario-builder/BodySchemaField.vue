@@ -63,7 +63,7 @@ const error = ref(''),
   open = ref(props.depth < 4),
   visible = ref(50),
   itemsVisible = ref(10)
-const schema = computed(() => schemaView(props.operation, props.raw, variant.value))
+const schema = computed(() => schemaView(props.operation, props.raw, variant.value, current()))
 const examples = computed(() =>
   schema.value.writeOnly ||
   schema.value.format === 'password' ||
