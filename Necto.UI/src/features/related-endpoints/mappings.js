@@ -1,3 +1,4 @@
+import { sensitiveTransport } from '../workbench/privacy.js'
 import { mappingExplanation } from './mappingExplanation.js'
 import { openApiMappingLinks } from '../workbench/openapiLinks.js'
 import { computed, ref, watch } from 'vue'
@@ -88,7 +89,7 @@ export function indexValueSources(links) {
     const path = parts.reduce((text, part) => text + (part === null ? '[*]' :
       typeof part === 'number' ? `[${part}]` :
       /^[a-zA-Z_$][\w$]*$/.test(part) ? '.' + part : `[${JSON.stringify(part)}]`), '$')
-    const id = JSON.stringify([link.from.key, link.location, link.name, link.objectPath, path, link.source.responseStatus, link.source.header])
+    const id = JSON.stringify([link.from.key, link.location, link.name, link.objectPath, path, link.source.responseStatus, link.source.header, link.source.requestParameter])
     if (!entries.has(id)) entries.set(id, {
       id, operation: link.from, name: link.name, objectPath: link.objectPath, path, selector: link.source.header ? '$response.header.' + link.source.header : sourcePath(link.source), status: link.source.responseStatus, origin: link.origin, match: link.match,
     })
@@ -153,7 +154,17 @@ export function useRelatedEndpoints(configuration, operations, externalContexts 
     if (status && status !== 'default' && !(status === String(result.status) || /^[1-5]XX$/i.test(status) && status[0] === String(result.status)[0])) return []
     if (link.navigationOnly) return [{}]
     if (Object.hasOwn(link, 'constant')) return link.location === 'body' || link.constant !== null ? [{value:link.constant}] : []
+    if (link.source.requestParameter) {
+      const { location, name } = link.source.requestParameter
+      const request = result.sentRequest
+      if (!request || sensitiveTransport(link.from, location, name)) return []
+      const values = location === 'header'
+        ? [request.options.headers.get(name)]
+        : request.url.searchParams.getAll(name)
+      return values.filter(value => value !== null && value !== '[redacted]').map(value => ({ value }))
+    }
     if (link.source.header) {
+      if (sensitiveTransport(link.from, 'header', link.source.header)) return []
       const value = Object.entries(result.headers ?? {}).find(
         ([name]) => name.toLowerCase() === link.source.header
       )?.[1]
