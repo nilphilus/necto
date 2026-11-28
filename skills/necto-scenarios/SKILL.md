@@ -56,3 +56,5 @@ Review every step before handing over the scenario. Use the resolved OpenAPI sch
 ## Execution boundary
 
 Creating a scenario does not authorize running it. Do not call API endpoints to obtain sample IDs or validate the scenario unless the user separately authorized execution. MCP metadata reads are distinct from business endpoint execution. If handling a claimed Necto task, follow its lease/progress/cancellation protocol and finish with a plain-text artifact summary; MCP does not upload scenario files or grant local filesystem access. If the agent cannot write to the user's checkout, return the JSON artifact for manual import.
+
+When checking an OpenAPI 3.1 payload, evaluate `if` against the proposed value and apply the matching `then` or `else` schema. Check `dependentRequired` when its triggering property is present, and check every dynamic property against all applicable `patternProperties` rules. When an expression determines a discriminator at runtime, make each expression branch produce the value type required by the corresponding payload schema.

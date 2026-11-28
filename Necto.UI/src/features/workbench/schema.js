@@ -9,11 +9,15 @@ export function schemaIssues(
 ) {
   if (--budget.remaining < 0 || depth > 32) return []
   const schema = resolve(raw)
-  if (!schema) return []
+  if (schema == null) return []
   const issues = [],
     add = (message) => {
       if (issues.length < 30) issues.push(`${path}: ${message}`)
     }
+  if (schema === false) {
+    add('value is disallowed by the schema')
+    return issues
+  }
   if (value === null && schema.nullable) return issues
   const type = Array.isArray(value)
     ? 'array'
@@ -51,6 +55,11 @@ export function schemaIssues(
   if (type === 'object') {
     for (const name of schema.required ?? [])
       if (!Object.hasOwn(value, name)) add(`${name} is required`)
+    for (const [name, required] of Object.entries(schema.dependentRequired ?? {})) {
+      if (!Object.hasOwn(value, name) || !Array.isArray(required)) continue
+      for (const dependency of required)
+        if (!Object.hasOwn(value, dependency)) add(`${dependency} is required when ${name} is present`)
+    }
     for (const [name, child] of Object.entries(schema.properties ?? {}))
       if (Object.hasOwn(value, name))
         issues.push(
@@ -81,6 +90,12 @@ export function schemaIssues(
             depth + 1
           )
         )
+  }
+  if (schema.if !== undefined) {
+    const matches = schemaIssues(value, schema.if, resolve, path, budget, depth + 1).length === 0
+    const branch = matches ? schema.then : schema.else
+    if (branch !== undefined)
+      issues.push(...schemaIssues(value, branch, resolve, path, budget, depth + 1))
   }
   for (const child of schema.allOf ?? [])
     issues.push(...schemaIssues(value, child, resolve, path, budget, depth + 1))
