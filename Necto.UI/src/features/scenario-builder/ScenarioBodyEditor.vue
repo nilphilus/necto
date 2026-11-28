@@ -3,7 +3,7 @@ import { computed, ref, provide, nextTick, watch } from 'vue'
 import { bodyContent, isJson } from '../workbench/body.js'
 import BodyEditor from '../workbench/BodyEditor.vue'
 import BodySchemaField from './BodySchemaField.vue'
-import { BODY_FIELD_EDITOR, BODY_SOURCE_LABELS, BODY_VALUE, inferVariant, pointer, schemaView } from './bodySchema.js'
+import { BODY_FIELD_EDITOR, BODY_SOURCE_LABELS, BODY_VALUE, bodyPropertySchema, inferVariant, pointer, schemaView } from './bodySchema.js'
 import { pointerParts } from './pointers.js'
 import { normalizeBodyFieldNames } from './bodyFieldNames.js'
 import StepInputs from './StepInputs.vue'
@@ -39,7 +39,7 @@ const expectedSchema = computed(() => {
     const schema = schemaView(props.operation, raw,
       inferVariant(props.operation, raw, value, props.step.request.bodyVariants?.[path]), value)
     const part = parts[index]
-    raw = schema.properties[part] ?? schema.items ?? (typeof schema.additionalProperties === 'object' ? schema.additionalProperties : undefined)
+    raw = bodyPropertySchema(schema, part) ?? schema.items
     value = value && typeof value === 'object' && Object.hasOwn(value, part) ? value[part] : undefined
   }
 })
