@@ -100,7 +100,7 @@ function formValues(row) {
   }
   return [row.value]
 }
-function appendEncodedField(result, row, encoding) {
+function appendEncodedField(append, row, encoding) {
   const style = encoding.style ?? 'form'
   const explode = encoding.explode ?? style === 'form'
   let value = row.value
@@ -111,16 +111,16 @@ function appendEncodedField(result, row, encoding) {
     // Plain form values are valid.
   }
   if (Array.isArray(value)) {
-    if (explode) for (const item of value) result.append(row.name, String(item))
-    else result.append(row.name, value.join(style === 'spaceDelimited' ? ' ' : style === 'pipeDelimited' ? '|' : ','))
+    if (explode) for (const item of value) append(row.name, String(item))
+    else append(row.name, value.join(style === 'spaceDelimited' ? ' ' : style === 'pipeDelimited' ? '|' : ','))
   } else if (typeof value === 'object') {
     const entries = Object.entries(value)
     if (style === 'deepObject')
-      for (const [key, item] of entries) result.append(`${row.name}[${key}]`, String(item))
+      for (const [key, item] of entries) append(`${row.name}[${key}]`, String(item))
     else if (explode)
-      for (const [key, item] of entries) result.append(key, String(item))
-    else result.append(row.name, entries.flat().join(','))
-  } else result.append(row.name, value)
+      for (const [key, item] of entries) append(key, String(item))
+    else append(row.name, entries.flat().join(','))
+  } else append(row.name, value)
 }
 
 export function buildNonJsonBody(operation, draft, type) {
@@ -131,6 +131,8 @@ export function buildNonJsonBody(operation, draft, type) {
     const rows = draft.formFields ?? formFields(operation, type)
     const result =
       type === 'multipart/form-data' ? new FormData() : new URLSearchParams()
+    const reservedIndexes = new Set()
+    let fieldIndex = 0
     for (const row of rows) {
       if (!row.enabled) {
         if (row.required) throw new Error(`${row.name} is required.`)
@@ -154,7 +156,11 @@ export function buildNonJsonBody(operation, draft, type) {
       const encoding = operation.requestBody?.content?.[type]?.encoding
       const fieldEncoding = encoding && Object.hasOwn(encoding, row.name) ? encoding[row.name] : undefined
       if (type === 'application/x-www-form-urlencoded' && fieldEncoding) {
-        appendEncodedField(result, row, fieldEncoding)
+        appendEncodedField((name, value) => {
+          if (fieldEncoding.allowReserved === true) reservedIndexes.add(fieldIndex)
+          result.append(name, value)
+          fieldIndex++
+        }, row, fieldEncoding)
         continue
       }
       const partType = type === 'multipart/form-data'
@@ -168,8 +174,20 @@ export function buildNonJsonBody(operation, draft, type) {
           result.append(row.name, value, value.name ?? 'upload.bin')
         } else {
           result.append(row.name, String(value))
+          fieldIndex++
         }
       }
+    }
+    if (reservedIndexes.size) {
+      // Keep form separators and the plus sign escaped to preserve decoded values.
+      return result.toString().split('&').map((field, index) => {
+        if (!reservedIndexes.has(index)) return field
+        const separator = field.indexOf('=')
+        return field.slice(0, separator + 1) + field.slice(separator + 1).replace(
+          /%(?:3A|2F|3F|23|5B|5D|40|21|24|27|28|29|2C)/g,
+          (encoded) => String.fromCharCode(Number.parseInt(encoded.slice(1), 16))
+        )
+      }).join('&')
     }
     return result
   }
