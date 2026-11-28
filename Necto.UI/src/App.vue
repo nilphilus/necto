@@ -1234,7 +1234,7 @@ function removeScenario(id) {
               <div class="endpoint-route">
                 <span class="method" :data-method="current.operation.method">{{ current.operation.method }}</span>
                 <code>{{ current.operation.path }}</code>
-                <DescriptionHelp label="About endpoint" :summary="current.operation.summary" :description="current.operation.description" />
+                <DescriptionHelp label="About endpoint" :summary="current.operation.summary" :description="current.operation.description" :external-docs="current.operation.externalDocs" />
               </div>
               <details :key="current.operation.key" class="endpoint-help" @keydown.esc.stop.prevent="$event.currentTarget.open = false; $event.currentTarget.querySelector('summary').focus()">
                 <summary>Help and presets</summary>
