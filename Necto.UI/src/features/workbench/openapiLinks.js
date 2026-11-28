@@ -38,10 +38,16 @@ export function openApiMappingLinks(operations) {
             ? /^\$response\.header\.([!#$%&'*+.^_`|~0-9A-Za-z-]+)$/.exec(entry.value)?.[1].toLowerCase()
             : undefined
           const requestParameter = typeof entry.value === 'string'
-            ? /^\$request\.(query|header)\.([^{}]+)$/.exec(entry.value)
+            ? /^\$request\.(query|header|path)\.([^{}]+)$/.exec(entry.value)
             : null
+          const requestBody = typeof entry.value === 'string' && entry.value.startsWith('$request.body#')
+          let requestBodyPath
+          if (requestBody) {
+            try { requestBodyPath = pointerPath(entry.value.slice('$request.body#'.length)) }
+            catch { continue }
+          }
           const constant = !expression && !(typeof entry.value === 'string' && (entry.value.startsWith('$') || entry.value.includes('{$')))
-          if (!expression && !header && !requestParameter && !constant) continue
+          if (!expression && !header && !requestParameter && !requestBody && !constant) continue
           let path = []
           if (expression) try { path = pointerPath(entry.value.slice('$response.body#'.length)) } catch { continue }
           let location = entry.location,
@@ -72,6 +78,7 @@ export function openApiMappingLinks(operations) {
               ),
               property,
               responseStatus: status,
+              ...(requestBody ? { requestBodyPath } : {}),
               ...(header ? { header } : {}),
               ...(requestParameter ? { requestParameter: { location: requestParameter[1], name: requestParameter[2] } } : {})
             },

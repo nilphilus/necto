@@ -1,4 +1,5 @@
 import { bodyPolicy } from '../workbench/sensitiveSchema.js'
+import { sensitiveTransport } from '../workbench/privacy.js'
 import { schemaTemplate, formatTemplate, TemplateLimitError, TEMPLATE_CHARACTER_LIMIT, TEMPLATE_NOTICE } from './schemaTemplate.js'
 import { bodyContent, buildNonJsonBody, isJson } from '../workbench/body.js'
 import { jsonBodyIssue } from './bodyHelp.js'
@@ -277,6 +278,7 @@ export function buildRequest(operation, configuration, draft, values = new Map()
   for (const [name, value] of draft.extraQuery ?? []) url.searchParams.append(name, value)
   const parameters = supportedParameters(operation)
   const declared = new Set(parameters.map(contextKey))
+  const pathParameters = new Map()
   let path = operation.path
   for (const parameter of parameters) {
     const key = contextKey(parameter)
@@ -287,7 +289,10 @@ export function buildRequest(operation, configuration, draft, values = new Map()
     }
     const value = parameterValue(operation, parameter, input)
     const serialized = serializeParameter(parameter, value, url, path)
-    if (parameter.in === 'path') path = serialized
+    if (parameter.in === 'path') {
+      path = serialized
+      if (!sensitiveTransport(operation, 'path', parameter.name)) pathParameters.set(parameter.name, value)
+    }
     if (parameter.in === 'header') headers.set(parameter.name, serialized)
   }
   if (/\{[^}]+\}/.test(path)) throw new Error('A path parameter is missing.')
@@ -312,7 +317,7 @@ export function buildRequest(operation, configuration, draft, values = new Map()
     if (typeof key === 'string' && key.startsWith('header:') && !declared.has(key)) headers.set(key.slice(7), value)
   }
   if (options.body instanceof FormData) headers.delete('Content-Type')
-  return { url, options, bodyPolicy: bodyPolicy(operation, draft) }
+  return { url, options, pathParameters, bodyPolicy: bodyPolicy(operation, draft) }
 }
 
 export { sendRequest } from '../workbench/response.js'

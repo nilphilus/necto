@@ -89,7 +89,7 @@ export function indexValueSources(links) {
     const path = parts.reduce((text, part) => text + (part === null ? '[*]' :
       typeof part === 'number' ? `[${part}]` :
       /^[a-zA-Z_$][\w$]*$/.test(part) ? '.' + part : `[${JSON.stringify(part)}]`), '$')
-    const id = JSON.stringify([link.from.key, link.location, link.name, link.objectPath, path, link.source.responseStatus, link.source.header, link.source.requestParameter])
+    const id = JSON.stringify([link.from.key, link.location, link.name, link.objectPath, path, link.source.responseStatus, link.source.header, link.source.requestParameter, link.source.requestBodyPath])
     if (!entries.has(id)) entries.set(id, {
       id, operation: link.from, name: link.name, objectPath: link.objectPath, path, selector: link.source.header ? '$response.header.' + link.source.header : sourcePath(link.source), status: link.source.responseStatus, origin: link.origin, match: link.match,
     })
@@ -154,10 +154,23 @@ export function useRelatedEndpoints(configuration, operations, externalContexts 
     if (status && status !== 'default' && !(status === String(result.status) || /^[1-5]XX$/i.test(status) && status[0] === String(result.status)[0])) return []
     if (link.navigationOnly) return [{}]
     if (Object.hasOwn(link, 'constant')) return link.location === 'body' || link.constant !== null ? [{value:link.constant}] : []
+    if (link.source.requestBodyPath) {
+      const body = result.sentRequest?.options.body
+      if (typeof body !== 'string') return []
+      let value
+      try { value = JSON.parse(body) } catch { return [] }
+      for (const part of link.source.requestBodyPath)
+        value = value && Object.hasOwn(value, part) ? value[part] : undefined
+      return value != null && typeof value !== 'object' && value !== '[redacted]' ? [{ value }] : []
+    }
     if (link.source.requestParameter) {
       const { location, name } = link.source.requestParameter
       const request = result.sentRequest
       if (!request || sensitiveTransport(link.from, location, name)) return []
+      if (location === 'path') {
+        const values = request.pathParameters ?? {}
+        return Object.hasOwn(values, name) ? [{ value: values[name] }] : []
+      }
       const values = location === 'header'
         ? [request.options.headers.get(name)]
         : request.url.searchParams.getAll(name)
