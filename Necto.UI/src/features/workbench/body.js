@@ -100,6 +100,29 @@ function formValues(row) {
   }
   return [row.value]
 }
+function appendEncodedField(result, row, encoding) {
+  const style = encoding.style ?? 'form'
+  const explode = encoding.explode ?? style === 'form'
+  let value = row.value
+  try {
+    const parsed = JSON.parse(value)
+    if (parsed && typeof parsed === 'object') value = parsed
+  } catch {
+    // Plain form values are valid.
+  }
+  if (Array.isArray(value)) {
+    if (explode) for (const item of value) result.append(row.name, String(item))
+    else result.append(row.name, value.join(style === 'spaceDelimited' ? ' ' : style === 'pipeDelimited' ? '|' : ','))
+  } else if (typeof value === 'object') {
+    const entries = Object.entries(value)
+    if (style === 'deepObject')
+      for (const [key, item] of entries) result.append(`${row.name}[${key}]`, String(item))
+    else if (explode)
+      for (const [key, item] of entries) result.append(key, String(item))
+    else result.append(row.name, entries.flat().join(','))
+  } else result.append(row.name, value)
+}
+
 export function buildNonJsonBody(operation, draft, type) {
   if (
     type === 'multipart/form-data' ||
@@ -128,8 +151,14 @@ export function buildNonJsonBody(operation, draft, type) {
         throw new Error(`${row.name} is required.`)
       if (type === 'application/x-www-form-urlencoded' && row.kind === 'file')
         throw new Error('File uploads require multipart/form-data.')
+      const encoding = operation.requestBody?.content?.[type]?.encoding
+      const fieldEncoding = encoding && Object.hasOwn(encoding, row.name) ? encoding[row.name] : undefined
+      if (type === 'application/x-www-form-urlencoded' && fieldEncoding) {
+        appendEncodedField(result, row, fieldEncoding)
+        continue
+      }
       const partType = type === 'multipart/form-data'
-        ? operation.requestBody?.content?.[type]?.encoding?.[row.name]?.contentType
+        ? fieldEncoding?.contentType
         : undefined
       for (const value of values) {
         if (partType && /^[\w!#$&^.+-]+\/[\w!#$&^.+-]+(?: *;[^\r\n,]+)?$/.test(partType)) {
