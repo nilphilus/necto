@@ -1,4 +1,18 @@
+import { RE2JS } from 're2js'
 import { jsonEqual } from './equality.js'
+export function matchingPropertySchemas(schema, name) {
+  const matches = []
+  for (const [pattern, child] of Object.entries(schema.patternProperties ?? {}).slice(0, 100)) {
+    if (pattern.length > 256 || name.length > 2048) continue
+    try {
+      if (RE2JS.compile(pattern).test(name)) matches.push(child)
+    } catch {
+      // Unsupported expressions stay in the published contract.
+    }
+  }
+  return matches
+}
+
 export function schemaIssues(
   value,
   raw,
@@ -59,6 +73,14 @@ export function schemaIssues(
       if (!Object.hasOwn(value, name) || !Array.isArray(required)) continue
       for (const dependency of required)
         if (!Object.hasOwn(value, dependency)) add(`${dependency} is required when ${name} is present`)
+    }
+    if (schema.patternProperties) {
+      for (const [name, item] of Object.entries(value)) {
+        if (budget.remaining < 100) break
+        budget.remaining -= 100
+        for (const child of matchingPropertySchemas(schema, name))
+          issues.push(...schemaIssues(item, child, resolve, `${path}.${name}`, budget, depth + 1))
+      }
     }
     for (const [name, child] of Object.entries(schema.properties ?? {}))
       if (Object.hasOwn(value, name))
