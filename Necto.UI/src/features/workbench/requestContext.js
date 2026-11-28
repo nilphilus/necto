@@ -64,6 +64,9 @@ export function captureSentRequest(request, draft) {
     body = new File([], body.name ?? 'upload.bin', { type: body.type });
   return Object.freeze({
     url: new URL(safe.url),
+    pathParameters: Object.freeze(Object.fromEntries(
+      [...(request.pathParameters ?? [])].filter(([, value]) => value !== null && typeof value !== 'object')
+    )),
     options: Object.freeze({
       method: safe.options.method,
       headers: new Headers(safe.options.headers),
