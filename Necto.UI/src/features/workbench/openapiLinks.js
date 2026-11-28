@@ -37,8 +37,11 @@ export function openApiMappingLinks(operations) {
           const header = typeof entry.value === 'string'
             ? /^\$response\.header\.([!#$%&'*+.^_`|~0-9A-Za-z-]+)$/.exec(entry.value)?.[1].toLowerCase()
             : undefined
+          const requestParameter = typeof entry.value === 'string'
+            ? /^\$request\.(query|header)\.([^{}]+)$/.exec(entry.value)
+            : null
           const constant = !expression && !(typeof entry.value === 'string' && (entry.value.startsWith('$') || entry.value.includes('{$')))
-          if (!expression && !header && !constant) continue
+          if (!expression && !header && !requestParameter && !constant) continue
           let path = []
           if (expression) try { path = pointerPath(entry.value.slice('$response.body#'.length)) } catch { continue }
           let location = entry.location,
@@ -69,7 +72,8 @@ export function openApiMappingLinks(operations) {
               ),
               property,
               responseStatus: status,
-              ...(header ? { header } : {})
+              ...(header ? { header } : {}),
+              ...(requestParameter ? { requestParameter: { location: requestParameter[1], name: requestParameter[2] } } : {})
             },
             ...(constant ? { constant: entry.value } : {}),
             origin: 'openapi',
