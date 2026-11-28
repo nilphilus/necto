@@ -1,14 +1,22 @@
 <script setup>
-import { nextTick, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import MarkdownText from './MarkdownText.vue'
-const props = defineProps({ label: String, summary: String, description: String, context: String, triggerText: String })
+const props = defineProps({ label: String, summary: String, description: String, context: String, triggerText: String, externalDocs: Object })
 const dialog = ref(null), trigger = ref(null), opened = ref(false), titleId = useId()
+const documentationUrl = computed(() => {
+  try {
+    const url = new URL(props.externalDocs?.url)
+    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : null
+  } catch {
+    return null
+  }
+})
 function open() { opened.value = true; dialog.value.showModal() }
 async function closed() { opened.value = false; await nextTick(); trigger.value?.focus() }
-watch(() => [props.label, props.summary, props.description], () => dialog.value?.close())
+watch(() => [props.label, props.summary, props.description, documentationUrl.value], () => dialog.value?.close())
 </script>
 <template>
-  <span v-if="summary || description || context" class="description-help">
+  <span v-if="summary || description || context || documentationUrl" class="description-help">
     <button ref="trigger" class="secondary description-trigger" :class="{ 'text-trigger': triggerText }" type="button" :aria-label="label" :title="label" aria-haspopup="dialog" @click="open">{{ triggerText || 'ⓘ' }}</button>
     <Teleport to="body">
       <dialog ref="dialog" class="description-dialog" :aria-labelledby="titleId" @close="closed">
@@ -17,6 +25,9 @@ watch(() => [props.label, props.summary, props.description], () => dialog.value?
           <p v-if="context" class="context">{{ context }}</p>
           <MarkdownText v-if="summary" :text="summary" />
           <MarkdownText v-if="description && description !== summary" :text="description" />
+          <p v-if="documentationUrl">
+            <a :href="documentationUrl" target="_blank" rel="noopener noreferrer">{{ externalDocs.description || 'External documentation' }}</a>
+          </p>
         </template>
       </dialog>
     </Teleport>
