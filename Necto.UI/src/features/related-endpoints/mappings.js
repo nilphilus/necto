@@ -88,9 +88,9 @@ export function indexValueSources(links) {
     const path = parts.reduce((text, part) => text + (part === null ? '[*]' :
       typeof part === 'number' ? `[${part}]` :
       /^[a-zA-Z_$][\w$]*$/.test(part) ? '.' + part : `[${JSON.stringify(part)}]`), '$')
-    const id = JSON.stringify([link.from.key, link.location, link.name, link.objectPath, path, link.source.responseStatus])
+    const id = JSON.stringify([link.from.key, link.location, link.name, link.objectPath, path, link.source.responseStatus, link.source.header])
     if (!entries.has(id)) entries.set(id, {
-      id, operation: link.from, name: link.name, objectPath: link.objectPath, path, selector: sourcePath(link.source), status: link.source.responseStatus, origin: link.origin, match: link.match,
+      id, operation: link.from, name: link.name, objectPath: link.objectPath, path, selector: link.source.header ? '$response.header.' + link.source.header : sourcePath(link.source), status: link.source.responseStatus, origin: link.origin, match: link.match,
     })
     index.set(key, entries)
   }
@@ -153,6 +153,12 @@ export function useRelatedEndpoints(configuration, operations, externalContexts 
     if (status && status !== 'default' && !(status === String(result.status) || /^[1-5]XX$/i.test(status) && status[0] === String(result.status)[0])) return []
     if (link.navigationOnly) return [{}]
     if (Object.hasOwn(link, 'constant')) return link.location === 'body' || link.constant !== null ? [{value:link.constant}] : []
+    if (link.source.header) {
+      const value = Object.entries(result.headers ?? {}).find(
+        ([name]) => name.toLowerCase() === link.source.header
+      )?.[1]
+      return value === undefined ? [] : [{ value }]
+    }
     if (result.json === undefined) return []
     return readResponseEntries(result.json, link.source, result.selectedPath, RELATED_VALUE_LIMIT)
       .filter(entry => link.location === 'body' || entry.value !== null)
