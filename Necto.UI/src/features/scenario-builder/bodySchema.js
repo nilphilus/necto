@@ -1,4 +1,4 @@
-import { schemaIssues } from '../workbench/schema.js'
+import { matchingPropertySchemas, schemaIssues } from '../workbench/schema.js'
 import { applyInput } from './model.js'
 import { pointerParts, readPointer } from './pointers.js'
 import { schemaTemplate } from '../request-runner/schemaTemplate.js'
@@ -25,6 +25,7 @@ export function schemaView(operation, raw, variant=0, value, seen=new Set()) {
         if (Object.hasOwn(value, key) && Array.isArray(names))
           view.required = [...new Set([...view.required, ...names])]
   }
+  view.patternProperties = Object.assign(Object.create(null), ...parts.map(part => part.patternProperties))
   delete view.allOf;delete view.oneOf;delete view.anyOf
   return view
 }
@@ -42,12 +43,19 @@ export function bodyBindingsUnder(bindings, path) {
     }
   })
 }
+export function bodyPropertySchema(schema, key) {
+  const named = Object.hasOwn(schema.properties ?? {}, key) ? [schema.properties[key]] : []
+  const schemas = [...named, ...matchingPropertySchemas(schema, key)]
+  if (schemas.length > 1) return { allOf: schemas }
+  if (schemas.length) return schemas[0]
+  return typeof schema.additionalProperties === 'object' ? schema.additionalProperties : undefined
+}
+
 export function bodyFieldEntries(schema, value, bindings, path) {
   const fields = new Map(Object.entries(schema.properties ?? {}))
   const present = value && typeof value === 'object' && !Array.isArray(value) ? value : {}
-  const inferred = typeof schema.additionalProperties === 'object' ? schema.additionalProperties : {}
   for (const key of [...Object.keys(present), ...bodyBindingsUnder(bindings, path)]) {
-    if (!fields.has(key)) fields.set(key, inferred)
+    fields.set(key, bodyPropertySchema(schema, key) ?? {})
   }
   return [...fields]
 }
