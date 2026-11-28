@@ -1,3 +1,4 @@
+import { schemaIssues } from '../workbench/schema.js'
 import { applyInput } from './model.js'
 import { pointerParts, readPointer } from './pointers.js'
 import { schemaTemplate } from '../request-runner/schemaTemplate.js'
@@ -9,12 +10,21 @@ export const BODY_SOURCE_LABELS = {
 }
 export const pointer = parts => parts.length ? '/' + parts.map(part=>String(part).replaceAll('~','~0').replaceAll('/','~1')).join('/') : ''
 export const prefix = (a,b) => a.length<=b.length && a.every((part,index)=>String(part)===String(b[index]))
-export function schemaView(operation, raw, variant=0, seen=new Set()) {
+export function schemaView(operation, raw, variant=0, value, seen=new Set()) {
   const schema=operation.resolve(raw) ?? {}
   if (seen.has(schema)) return schema
   const next=new Set(seen).add(schema), variants=schema.oneOf ?? schema.anyOf ?? []
-  const parts=[schema,...(schema.allOf??[]).map(part=>schemaView(operation,part,0,next)),...(variants.length?[schemaView(operation,variants[variant]??variants[0],0,next)]:[])]
+  const branch = value !== undefined && schema.if !== undefined
+    ? (schemaIssues(value, schema.if, operation.resolve).length ? schema.else : schema.then)
+    : undefined
+  const parts=[schema,...(schema.allOf??[]).map(part=>schemaView(operation,part,0,value,next)),...(variants.length?[schemaView(operation,variants[variant]??variants[0],0,value,next)]:[]), ...(branch && typeof branch === 'object' ? [schemaView(operation, branch, 0, value, next)] : [])]
   const view=Object.assign(Object.create(null),...parts,{properties:Object.assign(Object.create(null),...parts.map(part=>part.properties??{})),required:[...new Set(parts.flatMap(part=>part.required??[]))]})
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    for (const part of parts)
+      for (const [key, names] of Object.entries(part.dependentRequired ?? {}))
+        if (Object.hasOwn(value, key) && Array.isArray(names))
+          view.required = [...new Set([...view.required, ...names])]
+  }
   delete view.allOf;delete view.oneOf;delete view.anyOf
   return view
 }

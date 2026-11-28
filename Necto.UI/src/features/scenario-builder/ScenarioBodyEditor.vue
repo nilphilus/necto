@@ -37,7 +37,7 @@ const expectedSchema = computed(() => {
     if (index === parts.length) return props.operation.resolve(raw)
     const path = pointer(parts.slice(0, index))
     const schema = schemaView(props.operation, raw,
-      inferVariant(props.operation, raw, value, props.step.request.bodyVariants?.[path]))
+      inferVariant(props.operation, raw, value, props.step.request.bodyVariants?.[path]), value)
     const part = parts[index]
     raw = schema.properties[part] ?? schema.items ?? (typeof schema.additionalProperties === 'object' ? schema.additionalProperties : undefined)
     value = value && typeof value === 'object' && Object.hasOwn(value, part) ? value[part] : undefined
