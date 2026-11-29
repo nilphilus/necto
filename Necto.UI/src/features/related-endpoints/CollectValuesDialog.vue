@@ -187,7 +187,7 @@ const selectionNote = computed(() => {
   ].filter(Boolean).join(' · ')
 })
 function selectorsFor(field) {
-  return field.sources.filter(item => item.operation.key === activeSourceKey.value).map(item => item.selector)
+  return field.sources.filter(item => item.operation.key === activeSourceKey.value).map(item => item.selector).filter(Array.isArray)
 }
 const selectors = computed(() => response.value && source.value
   ? source.value.fields.flatMap(selectorsFor) : [])
@@ -195,7 +195,7 @@ function mappedCandidates(field, path, key, result) {
   const results = new Map([[key, [{ ...result, selectedPath: path }]]])
   const name = field.mappingName ?? field.name
   return props.choicesFor(props.operation, field.location, name, results, field.mappingPath)
-    .filter(choice => choice.name === name && choice.binding)
+    .filter(choice => choice.name === name && (choice.binding || (path === undefined && choice.origin === 'openapi')))
 }
 function candidatesFor(field, path, key = activeSourceKey.value, result = response.value) {
   return mappedCandidates(field, path, key, result).filter(choice => !collectedValueIssue(field, choice.value))
@@ -255,7 +255,7 @@ const choices = computed(() => mappedFields.value.filter(canCollect).map(field =
   const matchesAtSelection = selectedPath ? candidatesFor(field, selectedPath) : []
   const objectPaths = selectorsFor(field)
   const direct = field.mapped.filter(choice =>
-    selectableOwner(response.value.json, choice.binding.path, objectPaths) === null)
+    !choice.binding || selectableOwner(response.value.json, choice.binding.path, objectPaths) === null)
   return { ...field, candidates: matchesAtSelection.length > 1 ? matchesAtSelection : direct }
 }))
 function fieldNames(fields) {

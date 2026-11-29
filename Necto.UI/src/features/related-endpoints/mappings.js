@@ -86,12 +86,18 @@ export function indexValueSources(links) {
     const entries = index.get(key) ?? new Map()
     const parts = [...sourcePath(link.source)]
     if (link.source.property != null) parts.push(link.source.property)
+    const selector = link.source.header || link.source.requestParameter || link.source.requestBodyPath ? undefined : sourcePath(link.source)
     const path = parts.reduce((text, part) => text + (part === null ? '[*]' :
       typeof part === 'number' ? `[${part}]` :
       /^[a-zA-Z_$][\w$]*$/.test(part) ? '.' + part : `[${JSON.stringify(part)}]`), '$')
     const id = JSON.stringify([link.from.key, link.location, link.name, link.objectPath, path, link.source.responseStatus, link.source.header, link.source.requestParameter, link.source.requestBodyPath])
+    const expression = link.source.header ? '$response.header.' + link.source.header
+      : link.source.requestParameter ? '$request.' + link.source.requestParameter.location + '.' + link.source.requestParameter.name
+      : link.source.requestBodyPath ? '$request.body#' + (link.source.requestBodyPath.length
+        ? '/' + link.source.requestBodyPath.map(part => part.replaceAll('~', '~0').replaceAll('/', '~1')).join('/')
+        : '') : undefined
     if (!entries.has(id)) entries.set(id, {
-      id, operation: link.from, name: link.name, objectPath: link.objectPath, path, selector: link.source.header ? '$response.header.' + link.source.header : sourcePath(link.source), status: link.source.responseStatus, origin: link.origin, match: link.match,
+      id, operation: link.from, name: link.name, objectPath: link.objectPath, path: expression ?? path, selector, status: link.source.responseStatus, origin: link.origin, match: link.match,
     })
     index.set(key, entries)
   }
@@ -228,7 +234,7 @@ export function useRelatedEndpoints(configuration, operations, externalContexts 
   }
 
   function selectablePaths(operation) {
-    return links.value.filter(link => !link.navigationOnly && !Object.hasOwn(link, 'constant') && link.from.key === operation.key).map(link => sourcePath(link.source))
+    return links.value.filter(link => !link.navigationOnly && !Object.hasOwn(link, 'constant') && !link.source.header && !link.source.requestParameter && !link.source.requestBodyPath && link.from.key === operation.key).map(link => sourcePath(link.source))
   }
 
   return { error, targetsFor, choicesFor, sourcesFor, selectablePaths, mappings: graphMappings, links, pending }
