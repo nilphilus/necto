@@ -3,7 +3,7 @@ import { constraintLabels } from './constraints.js'
 import MarkdownText from './MarkdownText.vue'
 import { computed, ref, watch } from 'vue'
 const props = defineProps({
-  schema: Object,
+  schema: [Object, Boolean],
   resolve: Function,
   depth: { type: Number, default: 0 },
   name: { type: String, default: 'Body' },
@@ -15,6 +15,11 @@ const open = ref(props.depth < 1), page = ref(1)
 const children = computed(() => [
   ...Object.entries(value.value.properties ?? {}).map(([name, schema]) => ({ key: 'property:' + name, name, schema, required: value.value.required?.includes(name), sensitive: Array.isArray(value.value['x-necto-sensitive-properties']) && value.value['x-necto-sensitive-properties'].includes(name) })),
   ...(value.value.items ? [{ key:'items', name:'Array item', schema:value.value.items }] : []),
+  ...(value.value.prefixItems ?? []).map((schema, index) => ({ key: 'prefix:' + index, name: 'Array item ' + (index + 1), schema })),
+  ...Object.entries(value.value.patternProperties ?? {}).map(([pattern, schema]) => ({ key: 'pattern:' + pattern, name: 'Property matching ' + pattern, schema })),
+  ...Object.entries({ if: 'If', then: 'Then', else: 'Else', additionalProperties: 'Additional properties' })
+    .filter(([key]) => Object.hasOwn(value.value, key))
+    .map(([key, name]) => ({ key, name, schema: value.value[key] })),
   ...['allOf','oneOf','anyOf'].flatMap(kind => (value.value[kind] ?? []).map((schema, index) => ({key:kind+index,name:`${kind} ${index+1}`,schema})))
 ])
 const pages = computed(() => Math.max(1, Math.ceil(children.value.length / 25)))
@@ -22,11 +27,11 @@ const visible = computed(() => children.value.slice((page.value - 1) * 25, page.
 watch(() => props.schema, () => { page.value = 1; open.value = props.depth < 1 })
 </script>
 <template>
-  <details v-if="schema" :open="open" @toggle="open = $event.currentTarget.open">
+  <details v-if="schema !== undefined && schema !== null" :open="open" @toggle="open = $event.currentTarget.open">
     <summary>
       <code>{{ name }}</code> ·
       {{
-        (Array.isArray(value.type) ? value.type.join(' | ') : value.type) || (value.oneOf ? 'oneOf' : value.anyOf ? 'anyOf' : 'object')
+        (typeof value === 'boolean' ? value ? 'any value' : 'no values allowed' : '') || (Array.isArray(value.type) ? value.type.join(' | ') : value.type) || (value.oneOf ? 'oneOf' : value.anyOf ? 'anyOf' : 'object')
       }}
       <span v-if="sensitive"> · sensitive: excluded from default retention</span><span v-if="required"> · required</span
       ><span v-if="value.format"> · {{ value.format }}</span
