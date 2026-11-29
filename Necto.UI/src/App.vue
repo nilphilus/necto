@@ -832,6 +832,7 @@ function removeScenario(id) {
             :context="spec?.info?.version ? 'Version ' + spec.info.version : spec?.info?.title"
             :summary="spec?.info?.summary"
             :description="spec?.info?.description"
+            :external-docs="spec?.externalDocs"
           />
           <div class="api-title">
             <small v-if="documentSource.kind === 'import'" :title="documentSource.name"
@@ -845,6 +846,7 @@ function removeScenario(id) {
             label="About API"
             :summary="spec?.info?.summary"
             :description="spec?.info?.description"
+            :external-docs="spec?.externalDocs"
           />
         </div>
         <button
