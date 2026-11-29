@@ -235,7 +235,7 @@ defineExpose({ open })
         </div>
       </template>
       <template v-else>
-        <div class="scope-controls">
+        <div class="scope-controls fragment-scope-buttons">
           <button type="button" class="secondary" :aria-pressed="scope === 'operation'"
             @click="setScope('operation')">{{ context.method.toUpperCase() }} {{ context.path }}</button>
           <button type="button" class="secondary" :aria-pressed="scope === 'document'"
@@ -245,6 +245,13 @@ defineExpose({ open })
           <button v-if="hasWebhooks" type="button" class="secondary" :aria-pressed="scope === 'webhooks'"
             @click="setScope('webhooks')">Webhooks</button>
         </div>
+        <select class="fragment-scope-select" aria-label="OpenAPI fragment" :value="scope"
+          @change="setScope($event.target.value)">
+          <option value="operation">Current operation</option>
+          <option value="document">Whole document</option>
+          <option v-if="hasCallbacks" value="callbacks">Operation callbacks</option>
+          <option v-if="hasWebhooks" value="webhooks">Webhooks</option>
+        </select>
         <form class="inspector-search" @submit.prevent="nextMatch(1)">
           <input v-model="query" type="search" aria-label="Search OpenAPI" placeholder="Find keys or values"
             :maxlength="MAX_QUERY_LENGTH" @keydown.shift.enter.prevent="nextMatch(-1)">
@@ -289,6 +296,11 @@ header { justify-content: space-between; }
 h2 { margin: 0; font-size: 1.1rem; }
 .document-context { margin-block: .65rem; color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
 .scope-controls { margin-bottom: .6rem; }
+.fragment-scope-select { display: none; }
+@media (max-width: 520px) {
+  .fragment-scope-buttons { display: none; }
+  .fragment-scope-select { display: block; max-width: 100%; margin-bottom: .6rem; }
+}
 .scope-controls [aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); }
 .inspector-search { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-bottom: .55rem; }
 .inspector-search input { min-width: 0; flex: 1 1 12rem; }
