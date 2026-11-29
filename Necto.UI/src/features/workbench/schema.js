@@ -100,18 +100,13 @@ export function schemaIssues(
       add(`minimum ${schema.minItems} items`)
     if (schema.maxItems !== undefined && value.length > schema.maxItems)
       add(`maximum ${schema.maxItems} items`)
-    if (schema.items)
-      for (let index = 0; index < value.length && budget.remaining > 0; index++)
-        issues.push(
-          ...schemaIssues(
-            value[index],
-            schema.items,
-            resolve,
-            `${path}[${index}]`,
-            budget,
-            depth + 1
-          )
-        )
+    const prefix = Array.isArray(schema.prefixItems) ? schema.prefixItems : []
+    if (prefix.length || schema.items !== undefined)
+      for (let index = 0; index < value.length && budget.remaining > 0; index++) {
+        const itemSchema = index < prefix.length ? prefix[index] : schema.items
+        if (itemSchema !== undefined)
+          issues.push(...schemaIssues(value[index], itemSchema, resolve, `${path}[${index}]`, budget, depth + 1))
+      }
   }
   if (schema.if !== undefined) {
     const matches = schemaIssues(value, schema.if, resolve, path, budget, depth + 1).length === 0
