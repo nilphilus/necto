@@ -1,16 +1,10 @@
 <script setup>
 import { accessHints } from './accessHints.js'
 import MarkdownText from './MarkdownText.vue'
-import { computed, ref, watch } from 'vue';
+import { computed } from 'vue';
 import ContractMedia from './ContractMedia.vue';
 const props = defineProps({ operation: Object, session: Object });
-const emit = defineEmits(['use-example'])
-const rawOpen = ref(false), rawText = ref('')
-function toggleRaw(event) {
-  rawOpen.value = event.currentTarget.open
-  rawText.value = rawOpen.value ? JSON.stringify({requestBody:props.operation.requestBody,parameters:props.operation.parameters,responses:props.operation.responses},null,2) : ''
-}
-watch(() => props.operation, () => { rawOpen.value = false; rawText.value = '' })
+const emit = defineEmits(['use-example', 'inspect-openapi'])
 const responses = computed(() =>
   Object.entries(props.operation.responses ?? {}).map(([status, raw]) => [
     status,
@@ -32,6 +26,8 @@ const type = (schema) => {
 </script>
 <template>
   <div class="contract-panel">
+    <button type="button" class="secondary" aria-haspopup="dialog"
+      @click="emit('inspect-openapi', $event.currentTarget)">OpenAPI fragment</button>
     <details v-if="accessHints(operation.accessHint)"><summary>Access requirements</summary><p>{{accessHints(operation.accessHint).title}}</p><ul><li v-for="(rule,index) in accessHints(operation.accessHint).rules" :key="index">{{rule}}</li></ul><p v-if="accessHints(operation.accessHint).runtimePolicy">Additional runtime policy applies.</p><small>{{accessHints(operation.accessHint).note}}</small></details>
     <details v-if="operation.requestBody" open>
       <summary>
@@ -87,10 +83,7 @@ const type = (schema) => {
         </p>
       </div>
     </details>
-    <details class="raw-contract" :open="rawOpen" @toggle="toggleRaw">
-      <summary>Raw OpenAPI fragment</summary>
-      <pre v-if="rawOpen">{{ rawText }}</pre>
-    </details>
+
   </div>
 </template>
 <style scoped>
@@ -115,14 +108,5 @@ h4 {
 .parameter p {
   margin: 0.25rem 0;
   color: var(--muted);
-}
-pre {
-  overflow: auto;
-  max-height: 45dvh;
-  background: var(--subtle);
-  padding: 0.7rem;
-  font-size: 0.78rem;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 </style>

@@ -84,10 +84,10 @@ run(async ({ p, assert, calls, builder, add }) => {
   assert.ok(await button('Tools').evaluate(el => el === document.activeElement))
   await button('Tools').click()
   await button('Contract').click()
-  await button('Inspect in OpenAPI').click()
+  await button('OpenAPI fragment').click()
   await inspector.getByText('/paths/~1customer/get', { exact: true }).waitFor()
   await p.keyboard.press('Escape')
-  await button('Inspect in OpenAPI').waitFor()
+  await button('OpenAPI fragment').waitFor()
   await button('Close request tools').click()
 
   await builder()
