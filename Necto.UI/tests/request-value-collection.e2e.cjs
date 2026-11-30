@@ -155,7 +155,12 @@ run(async ({ p, assert, calls }) => {
   assert.ok(await send.evaluate(el => el === document.activeElement))
   await send.click()
   await active.getByRole('status').filter({ hasText: 'Values found: tenant' }).waitFor()
-  await wizard.getByRole('button', { name: 'Edit request', exact: true }).click()
+  const edit = wizard.getByRole('button', { name: 'Edit request', exact: true })
+  assert.ok(await send.evaluate(button => button.nextElementSibling?.textContent.trim() === 'Edit request'))
+  const requestsBeforeEdit = calls.length
+  await edit.click()
+  assert.ok(await wizard.getByRole('textbox', { name: /cursor query/ }).evaluate(input => input === document.activeElement))
+  assert.equal(calls.length, requestsBeforeEdit)
   await wizard.getByRole('textbox', { name: /cursor query/ }).fill('fresh-page')
   await active.getByRole('status').filter({ hasText: 'Send the updated request to collect values.' }).waitFor()
   assert.equal(await wizard.getByRole('button', { name: 'Select object at [7]', exact: true }).count(), 0)

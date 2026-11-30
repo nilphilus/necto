@@ -192,7 +192,12 @@ async function focusResponse() {
 async function editRequest() {
   requestCompact.value = false; rememberFocus(false)
   await nextTick()
-  form.value?.querySelector('input:not([readonly]), textarea, button')?.focus()
+  const editor = form.value?.querySelector(
+    '.pane-body input:not([readonly], [disabled], [type="hidden"]), .pane-body textarea:not([readonly], [disabled]), .pane-body select:not([disabled])'
+  )
+  const send = requestFooter.value?.querySelector('button[type="submit"]:not([disabled])')
+  const target = editor ?? send
+  target?.focus()
 }
 watch(() => props.session, () => { requestCompact.value = Boolean(props.session.result && preferredFocus === true) })
 watch(() => props.session.error, error => { if (error) requestCompact.value = false })
@@ -257,7 +262,6 @@ function sendShortcut(event) {
       <header class="pane-header">
         <h3>Request <small v-if="target" class="active-host" :title="target.label">{{ target.label }}</small></h3>
         <details v-if="target" class="target-details"><summary>Target</summary><div><strong>{{ target.api }} · {{ target.source }}</strong><code>{{ target.url }}</code><p v-if="!target.complete">Complete request inputs to inspect the full request URL.</p><p>Credential permissions remain scoped to the origins approved in Authorize.</p></div></details>
-        <button v-if="requestCompact" type="button" class="secondary" @click="editRequest">Edit request</button>
         <div class="request-actions">
           <slot name="request-actions" />
           <RequestTools ref="settingsTools" @inspect-openapi="emit('inspect-openapi', $event)" @edit-request="editRequest" :operation="operation" :session="session" :values="values" :configuration="configuration" :prepare="prepare" :history="history" @capture-requests="emit('capture-requests', $event)" />
@@ -378,6 +382,9 @@ function sendShortcut(event) {
           aria-keyshortcuts="Control+Enter Meta+Enter"
           title="Send request (Ctrl or ⌘ + Enter)"
         >{{ session.pending ? 'Sending…' : 'Send request' }} <RequestSendIcon v-if="!session.pending" /></button>
+        <button v-if="requestCompact" type="button" class="secondary" @click="editRequest">
+          Edit request
+        </button>
         <button v-if="session.pending && cancel" type="button" @click="cancel(session)">Cancel</button>
       </footer>
     </form>
