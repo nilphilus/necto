@@ -4,9 +4,10 @@ import { usePayloadSearch } from './usePayloadSearch.js'
 import { pathLabel, selectableOwner, SEARCH_PAGE_SIZE, MAX_QUERY_LENGTH } from './search.js'
 import { pageRange } from '../request-runner/preview.js'
 import PreviewPager from '../request-runner/PreviewPager.vue'
-const props = defineProps({ result: Object, selectors: Array, canSelect: Function })
+const props = defineProps({ result: Object, searchPath: Array, selectors: Array, canSelect: Function })
 const emit = defineEmits(['reveal', 'select'])
-const finder = usePayloadSearch(toRef(props, 'result'))
+const finder = usePayloadSearch(toRef(props, 'result'), toRef(props, 'searchPath'))
+const focused = computed(() => props.searchPath.length > 0)
 const { query, scope, caseSensitive, exact, field, state } = finder
 defineExpose({ setQuery: async value => {
   const request = typeof value === 'object' ? value : { query: value }
@@ -44,7 +45,7 @@ function select(row, index, event) { emit('select', row.owner, event); reveal(in
 <template>
   <section class="payload-search" aria-label="Find in response">
     <form class="search-bar" @submit.prevent="submitSearch">
-      <label class="query"><span class="sr-only">Search JSON</span><input v-model="query" type="search" :maxlength="MAX_QUERY_LENGTH" placeholder="Find in response…" autocomplete="off" @keydown.shift.enter.prevent="state.total && next(-1)"></label>
+      <label class="query"><span class="sr-only">Search JSON</span><input v-model="query" type="search" :maxlength="MAX_QUERY_LENGTH" :placeholder="focused ? 'Find in focused branch…' : 'Find in response…'" autocomplete="off" @keydown.shift.enter.prevent="state.total && next(-1)"></label>
       <span v-if="field" class="field-filter">Field: {{ field }} <button type="button" aria-label="Search all fields" @click="field = ''">All fields</button></span>
       <span v-if="state.total && !state.pending" class="match-count">{{ current.toLocaleString() }}/{{ state.total.toLocaleString() }}</span>
       <button type="button" class="secondary" aria-label="Previous match" :disabled="state.pending || !state.total || current <= 1" @click="next(-1)">↑</button>
@@ -53,15 +54,16 @@ function select(row, index, event) { emit('select', row.owner, event); reveal(in
       <button v-if="state.pending" type="button" class="secondary" @click="finder.stop">Cancel search</button>
       <button v-if="query" type="button" class="secondary" aria-label="Clear search" @click="query = ''">×</button>
     </form>
+    <p v-if="focused" class="search-status muted">Searching this branch only. Other matches may exist elsewhere in the response.</p>
     <div v-if="optionsOpen" class="search-options">
       <label>Search in <select v-model="scope" aria-label="Search scope"><option value="all">Keys and values</option><option value="values">Values only</option><option value="keys">Keys only</option></select></label>
       <label><input v-model="caseSensitive" type="checkbox"> Match case</label><label><input v-model="exact" type="checkbox"> Exact match</label>
     </div>
     <p v-if="state.pending || state.cancelled || state.total || query.trim()" class="search-status muted" role="status" aria-live="polite">
-      <template v-if="state.pending">Searching the whole response… <template v-if="state.scanned">{{ state.scanned.toLocaleString() }} locations checked.</template></template>
+      <template v-if="state.pending">{{ focused ? 'Searching this branch…' : 'Searching the whole response…' }} <template v-if="state.scanned">{{ state.scanned.toLocaleString() }} locations checked.</template></template>
       <template v-else-if="state.cancelled">Search stopped.</template>
       <template v-else-if="state.total">{{ state.total.toLocaleString() }} matching locations. Match {{ current.toLocaleString() }} of {{ state.total.toLocaleString() }}.</template>
-      <template v-else-if="query.trim() && !state.error">No matches in this response.</template>
+      <template v-else-if="query.trim() && !state.error">{{ focused ? 'No matches in this branch.' : 'No matches in this response.' }}</template>
       <template v-else>All pages and nested objects · Enter: next match · Shift+Enter: previous</template>
     </p>
     <p v-if="state.error" class="error" role="alert">{{ state.error }}</p>

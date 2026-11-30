@@ -2,7 +2,7 @@ const { run } = require('./qa-fixture.cjs')
 
 run(async ({ p, assert }) => {
   await p.route('**/customer', route => route.fulfill({
-    json: { invoices: Array.from({ length: 30 }, (_, invoiceId) => ({
+    json: { outside: 'outside-only', invoices: Array.from({ length: 30 }, (_, invoiceId) => ({
       invoiceId,
       lines: [{ sku: 'ABC', quantity: 2 }],
     })) },
@@ -21,6 +21,18 @@ run(async ({ p, assert }) => {
 
   await focus(['invoices', 25, 'lines', 0]).click()
   await preview.getByText('"ABC"', { exact: true }).waitFor()
+  await p.getByRole('button', { name: 'Find', exact: true }).click()
+  const query = p.getByRole('searchbox', { name: 'Search JSON' })
+  await query.fill('outside-only')
+  await p.getByText('No matches in this branch.', { exact: true }).waitFor()
+  await p.getByText('Searching this branch only.', { exact: false }).waitFor()
+  await query.fill('ABC')
+  await p.getByText(/1 matching locations/).waitFor()
+  await p.getByRole('button', { name: 'Show results', exact: true }).click()
+  await p.getByRole('button', { name: 'Show match 1', exact: true }).click()
+  await crumbs.locator('[aria-current="location"]').getByText('[0]', { exact: true }).waitFor()
+  await query.fill('outside-only')
+  await p.getByText('No matches in this branch.', { exact: true }).waitFor()
   await crumbs.getByRole('button', { name: 'Focus parent' }).click()
   await crumbs.locator('[aria-current="location"]').getByText('lines', { exact: true }).waitFor()
   await crumbs.getByRole('button', { name: 'invoices', exact: true }).click()
@@ -28,5 +40,6 @@ run(async ({ p, assert }) => {
   assert.equal(await preview.getByRole('spinbutton').inputValue(), '2')
   await crumbs.getByRole('button', { name: 'Response', exact: true }).click()
   await crumbs.waitFor({ state: 'hidden' })
+  await p.getByText(/1 matching locations/).waitFor()
   await focus(['invoices']).waitFor()
 })

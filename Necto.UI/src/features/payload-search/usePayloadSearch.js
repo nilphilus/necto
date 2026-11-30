@@ -1,7 +1,7 @@
 import { onScopeDispose, reactive, ref, watch } from 'vue'
 import { MAX_QUERY_LENGTH } from './search.js'
 
-export function usePayloadSearch(result) {
+export function usePayloadSearch(result, searchPath) {
   const query = ref(''), scope = ref('all'), caseSensitive = ref(false), exact = ref(false), field = ref('')
   const state = reactive({ pending: false, matches: [], total: 0, page: 1, pages: 1, scanned: 0, error: '', cancelled: false })
   let worker, timer, requestId = 0
@@ -33,13 +33,13 @@ export function usePayloadSearch(result) {
           state.pending = false; state.error = 'Could not search this response. Preview and download remain available.'
           disposeWorker()
         }
-        instance.postMessage({ type: 'init', id, text: result.value.rawText ?? result.value.text })
+        instance.postMessage({ type: 'init', id, text: result.value.stream ? JSON.stringify(result.value.json) : result.value.rawText ?? result.value.text })
       }
-      worker.postMessage({ type: 'search', id, query: query.value, scope: scope.value,
+      worker.postMessage({ type: 'search', id, path: [...searchPath.value], query: query.value, scope: scope.value,
         caseSensitive: caseSensitive.value, exact: exact.value, field: field.value, page })
     } catch (cause) { state.pending = false; state.error = cause.message; disposeWorker() }
   }
-  watch([query, scope, caseSensitive, exact, field], () => {
+  watch([query, scope, caseSensitive, exact, field, searchPath], () => {
     clearTimeout(timer); requestId++
     worker?.postMessage({ type: 'cancel' })
     clearState(); notify()
@@ -47,7 +47,7 @@ export function usePayloadSearch(result) {
     state.pending = true
     timer = setTimeout(() => launch(), 250)
   })
-  watch(result, () => {
+  watch(() => [result.value, result.value.stream ? result.value.json : undefined], () => {
     clearTimeout(timer); requestId++; disposeWorker(); query.value = ''; field.value = ''; clearState(); notify()
   })
   function stop() {
