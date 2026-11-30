@@ -80,12 +80,44 @@ const textPage = ref(1)
 const navigation = ref(null)
 const focusPath = ref([])
 const preview = ref(null)
+const breadcrumbList = ref(null)
+const scrollPositions = new Map()
+const expandedNodes = new Map()
+const breadcrumbs = computed(() => [
+  { label: 'Response', path: [] },
+  ...focusPath.value.map((part, index) => ({
+    label: typeof part === 'number' ? `[${part}]` : part,
+    path: focusPath.value.slice(0, index + 1),
+  })),
+])
+async function focusNode(path) {
+  if (preview.value) scrollPositions.set(JSON.stringify(focusPath.value), preview.value.scrollTop)
+  navigationId++
+  navigation.value = null
+  focusPath.value = path
+  await nextTick()
+  if (!preview.value) return
+  preview.value.scrollTop = scrollPositions.get(JSON.stringify(path)) ?? 0
+  preview.value.focus({ preventScroll: true })
+}
+function resetTreeState() {
+  expansionModes.clear()
+  previewPages.clear()
+  expandedNodes.clear()
+  scrollPositions.clear()
+}
 const schedulePreviewHeight = usePreviewHeight()
 watch([raw, table, textPage, focusPath], () => nextTick(schedulePreviewHeight))
+watch(focusPath, () => {
+  const list = breadcrumbList.value
+  if (list) list.scrollLeft = list.scrollWidth
+}, { flush: 'post' })
 let navigationId = 0
 const expansionModes = reactive(new Map()),
   previewPages = reactive(new Map())
 let expansionRevision = 0
+const previewState = { expanded: expandedNodes, pages: previewPages }
+const collection = computed(() => responseCollection(props.operation, props.result))
 const expansion = computed(() => ({
   commands: [...expansionModes.values()].flatMap((command) => {
     try {
@@ -144,8 +176,7 @@ watch(
   [() => props.result, () => props.defaultView],
   ([result, mode], [previous, previousMode]) => {
     if (mode === previousMode && result.stream?.view && result.stream.view === previous?.stream?.view) return
-    expansionModes.clear()
-    previewPages.clear()
+    resetTreeState()
     textPage.value = 1
     raw.value = mode === 'raw'
     table.value = Boolean(
@@ -185,8 +216,7 @@ function selectPath(path, event) {
   if (path) emit('select-object', path, event)
 }
 function inspectEvent(event) {
-  expansionModes.clear()
-  previewPages.clear()
+  resetTreeState()
   props.result.stream.view.selectedIndex = event.index
   props.result.json =
     event.data && typeof event.data === 'object' ? markRaw(event.data) : event.data
@@ -198,8 +228,7 @@ function inspectEvent(event) {
   navigation.value = null
 }
 function backToStream() {
-  expansionModes.clear()
-  previewPages.clear()
+  resetTreeState()
   props.result.stream.view.selectedIndex = undefined
   props.result.json = undefined
   selectPath(undefined)
@@ -374,18 +403,19 @@ function closeDetails(event) {
         @select="selectPath"
       />
     </div>
-    <div v-if="focusPath.length && !raw" class="preview-toolbar">
-      <code>Focused object: {{ pathLabel(focusPath) }}</code
-      ><span
-        v-if="
-          responseCollection(operation, result)?.total !== null &&
-          responseCollection(operation, result)
-        "
-        >API total: {{ responseCollection(operation, result).total }}</span
-      ><button type="button" @click="fullResponse">
-        {{ tableReturn ? 'Back to table' : 'Back to full response' }}
-      </button>
-    </div>
+    <nav v-if="focusPath.length && !raw && !table" class="preview-toolbar focus-path" aria-label="Response focus">
+      <button type="button" aria-label="Focus parent" title="Focus parent"
+        @click="focusNode(focusPath.slice(0, -1))">←</button>
+      <ol ref="breadcrumbList">
+        <li v-for="(crumb, index) in breadcrumbs" :key="index">
+          <span v-if="index" aria-hidden="true">›</span>
+          <code v-if="index === breadcrumbs.length - 1" aria-current="location" :title="crumb.label">{{ crumb.label }}</code>
+          <button v-else type="button" :title="crumb.label" @click="focusNode(crumb.path)">{{ crumb.label }}</button>
+        </li>
+      </ol>
+      <button v-if="tableReturn" type="button" @click="fullResponse">Back to table</button>
+      <span v-if="collection?.total != null">API total: {{ collection.total }}</span>
+    </nav>
     <CollectionTable
       v-if="tableAvailable"
       v-show="table && !raw"
@@ -411,6 +441,8 @@ function closeDetails(event) {
     >
       <JsonNode :selection-note="selectionNote"
         :expansion="expansion"
+        :preview-state="previewState"
+        @focus="focusNode"
         @toggle-children="toggleChildren"
         @page="previewPage"
         :key="JSON.stringify(focusPath)"
@@ -539,6 +571,30 @@ function closeDetails(event) {
   }
 }
 
+.focus-path ol {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex: 1 1 10rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.15rem;
+  overflow-x: auto;
+  list-style: none;
+  white-space: nowrap;
+}
+.focus-path li {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.focus-path li code,
+.focus-path li button {
+  display: block;
+  max-width: min(15rem, 60vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .preview-toolbar h3 {
   margin: 0;
   font-size: 0.85rem;
