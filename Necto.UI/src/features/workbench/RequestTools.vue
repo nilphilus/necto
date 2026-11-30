@@ -148,9 +148,8 @@ function resetServer() {
     <section v-if="tab === 'Contract'" :id="sectionId('Contract')" role="region" aria-label="Contract" tabindex="0">
 
       <h3>{{ operation.summary || operation.name }}</h3>
-      <button type="button" class="secondary" @click="emit('inspect-openapi', $event.currentTarget)">Inspect in OpenAPI</button>
       <MarkdownText :text="operation.description" />
-      <ContractPanel :operation="operation" :session="session" @use-example="useExample" /><p v-if="error" role="alert" class="error">{{ error }}</p>
+      <ContractPanel :operation="operation" :session="session" @use-example="useExample" @inspect-openapi="emit('inspect-openapi', $event)" /><p v-if="error" role="alert" class="error">{{ error }}</p>
     </section>
     <section v-if="tab === 'Code'" :id="sectionId('Code')" role="region" aria-label="Code" tabindex="0">
       <label v-if="session.result?.sentRequest">Request source<select v-model="codeSource"><option value="draft">Current draft</option><option value="sent">Request sent for this response</option></select></label>

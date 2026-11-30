@@ -50,7 +50,7 @@ watch(() => props.schema, () => { page.value = 1; open.value = props.depth < 1 }
         </div>
         <SchemaTree v-for="child in visible" :key="child.key" :schema="child.schema" :resolve="resolve" :depth="depth + 1" :name="child.name" :required="child.required" :sensitive="child.sensitive" />
       </template>
-      <p v-else>Model depth limit reached. Use Raw OpenAPI fragment to inspect deeper references.</p>
+      <p v-else>Model depth limit reached. Use OpenAPI fragment to inspect deeper references.</p>
     </template>
   </details>
 </template>
