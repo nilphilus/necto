@@ -11,6 +11,7 @@ const props = defineProps({
   type: String,
   format: String,
   enumValues: Array,
+  strictEnum: Boolean,
   numberRules: Array,
   itemSchema: Object,
   choices: Array,
@@ -128,7 +129,7 @@ function dismissPicker(event) {
 </script>
 
 <template>
-  <div v-if="type === 'boolean'" role="radiogroup" :aria-label="label" :aria-required="required" class="boolean-input">
+  <div v-if="type === 'boolean' && !strictEnum" role="radiogroup" :aria-label="label" :aria-required="required" class="boolean-input">
     <label v-for="(option, index) in booleanOptions" :key="option.value">
       <input
         :ref="element => { if (index === 0) unsetRadio = element }"
@@ -140,10 +141,10 @@ function dismissPicker(event) {
       <span>{{ option.label }}</span>
     </label>
   </div>
-  <select v-else-if="shortEnum" :id="id" :value="model ?? ''" :required="required"
+  <select v-else-if="strictEnum || shortEnum" :id="id" :value="model ?? ''" :required="required"
     @change="chooseValue($event.target.value)">
     <option value="">Unset</option>
-    <option v-if="model && !enumOptions.includes(String(model))" :value="model">{{ model }}</option>
+    <option v-if="!strictEnum && model && !enumOptions.includes(String(model))" :value="model">{{ model }}</option>
     <option v-for="value in enumOptions" :key="value" :value="value">{{ value }}</option>
   </select>
   <div v-else class="parameter-input" @keydown.esc="dismissPicker" @focusout="closePickerOnBlur">

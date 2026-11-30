@@ -130,3 +130,23 @@ export function schemaIssues(
     }
   return issues.slice(0, 30)
 }
+
+export function composedChoices(raw, resolve) {
+  const root = resolve(raw)
+  if (!Array.isArray(root?.allOf)) return undefined
+  const seen = new Set()
+  const pending = [root]
+  let allowed
+  let type
+  while (pending.length && seen.size < 1000) {
+    const schema = resolve(pending.pop())
+    if (!schema || seen.has(schema)) continue
+    seen.add(schema)
+    type ??= schema.type
+    const choices = schema.const !== undefined ? [schema.const] : schema.enum
+    if (Array.isArray(choices))
+      allowed = allowed === undefined ? choices : allowed.filter(value => choices.some(choice => jsonEqual(value, choice)))
+    if (Array.isArray(schema.allOf)) pending.push(...schema.allOf)
+  }
+  return { type, values: allowed?.filter(value => schemaIssues(value, root, resolve).length === 0) }
+}

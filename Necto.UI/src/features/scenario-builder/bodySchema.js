@@ -1,4 +1,4 @@
-import { matchingPropertySchemas, schemaIssues } from '../workbench/schema.js'
+import { composedChoices, matchingPropertySchemas, schemaIssues } from '../workbench/schema.js'
 import { applyInput } from './model.js'
 import { pointerParts, readPointer } from './pointers.js'
 import { schemaTemplate } from '../request-runner/schemaTemplate.js'
@@ -26,6 +26,8 @@ export function schemaView(operation, raw, variant=0, value, seen=new Set()) {
           view.required = [...new Set([...view.required, ...names])]
   }
   view.patternProperties = Object.assign(Object.create(null), ...parts.map(part => part.patternProperties))
+  const choices = composedChoices(raw, operation.resolve)
+  if (choices?.values !== undefined) view.enum = choices.values
   delete view.allOf;delete view.oneOf;delete view.anyOf
   return view
 }

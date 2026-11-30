@@ -1,3 +1,4 @@
+import { composedChoices } from '../workbench/schema.js'
 import { bodyPolicy } from '../workbench/sensitiveSchema.js'
 import { sensitiveTransport } from '../workbench/privacy.js'
 import { schemaTemplate, formatTemplate, TemplateLimitError, TEMPLATE_CHARACTER_LIMIT, TEMPLATE_NOTICE } from './schemaTemplate.js'
@@ -187,7 +188,7 @@ export function hasPresetFor(operation, body, values) {
 }
 
 function parameterValue(operation, parameter, input) {
-  const declaredType = operation.resolve(parameter.schema)?.type
+  const declaredType = operation.resolve(parameter.schema)?.type ?? composedChoices(parameter.schema, operation.resolve)?.type
   const types = Array.isArray(declaredType) ? declaredType.filter((type) => type !== 'null') : [declaredType]
   const type = types.length === 1 ? types[0] : undefined
   if (type !== 'array' && type !== 'object') return input
