@@ -1,4 +1,5 @@
 <script setup>
+import { composedChoices } from '../workbench/schema.js'
 import ValueSourceHelp from '../related-endpoints/ValueSourceHelp.vue'
 import DescriptionHelp from '../workbench/DescriptionHelp.vue'
 import { computed, nextTick, ref, useId, watch, watchPostEffect } from 'vue'
@@ -55,9 +56,9 @@ const parameterFields = computed(() => parameters.value.map(parameter => {
   const key = contextKey(parameter)
   const schema = props.operation.resolve(parameter.schema)
   const value = props.session.fields[fieldKey(parameter)]
-  const types = Array.isArray(schema?.type)
-    ? schema.type.filter((type) => type !== 'null')
-    : [schema?.type]
+  const composed = composedChoices(parameter.schema, props.operation.resolve)
+  const declaredType = schema?.type ?? composed?.type
+  const types = Array.isArray(declaredType) ? declaredType.filter(type => type !== 'null') : [declaredType]
   return {
     parameter,
     key,
@@ -66,7 +67,8 @@ const parameterFields = computed(() => parameters.value.map(parameter => {
     source: presetSource(props.values, key),
     type: types.length === 1 ? types[0] : undefined,
     format: schema?.format,
-    enumValues: schema?.enum,
+    enumValues: composed?.values ?? schema?.enum,
+    strictEnum: composed?.values !== undefined,
     numberRules: numericRules(schema),
     itemSchema: schema?.items && props.operation.resolve(schema.items),
   }
@@ -276,7 +278,7 @@ function sendShortcut(event) {
         <ImportedInputs :session="session" />
         <p v-if="!parameters.length && !operation.requestBody" class="muted empty">Ready to send. This endpoint has no inputs.</p>
 
-        <div v-for="({ parameter, key, source, type, format, enumValues, numberRules, itemSchema, missingRequired }, index) in parameterFields" :key="fieldKey(parameter)" class="field"
+        <div v-for="({ parameter, key, source, type, format, enumValues, strictEnum, numberRules, itemSchema, missingRequired }, index) in parameterFields" :key="fieldKey(parameter)" class="field"
           :data-missing-request-input="missingRequired || undefined">
           <div class="parameter-heading">
             <component
@@ -318,6 +320,7 @@ function sendShortcut(event) {
               :type="type"
               :format="format"
               :enum-values="enumValues"
+              :strict-enum="strictEnum"
               :number-rules="numberRules"
               :item-schema="itemSchema"
               :choices="parameterChoices?.(parameter)"

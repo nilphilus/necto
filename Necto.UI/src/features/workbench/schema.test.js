@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { schemaIssues } from './schema.js'
+import { composedChoices, schemaIssues } from './schema.js'
 
 test('tuple hints validate prefix positions separately from remaining items', () => {
   const schema = { type: 'array', prefixItems: [{ type: 'integer' }, { type: 'string' }], items: false }
@@ -11,4 +11,12 @@ test('tuple hints validate prefix positions separately from remaining items', ()
   ])
   assert.deepEqual(schemaIssues([7, 'ok', true], { ...schema, items: undefined }), [])
   assert.deepEqual(schemaIssues([7, 'ok', false], { ...schema, items: { type: 'boolean' } }), [])
+})
+
+test('allOf choices intersect nested and referenced enum and const constraints', () => {
+  const types = { type: 'string', enum: ['integer', 'string', 'boolean'] }
+  const resolve = schema => schema?.$ref === '#/types' ? types : schema
+  const schema = { allOf: [{ $ref: '#/types' }, { allOf: [{ enum: ['string', 'number'] }] }] }
+  assert.deepEqual(composedChoices(schema, resolve), { type: 'string', values: ['string'] })
+  assert.deepEqual(composedChoices({ allOf: [types, { const: 'number' }] }, resolve)?.values, [])
 })
