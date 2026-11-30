@@ -37,6 +37,7 @@ const responseTarget = computed(() => {
 })
 const payloadFinder = ref(null)
 async function searchWholeResponse(query) {
+  await focusNode([])
   raw.value = false
   table.value = false
   await toggleSearch(true)
@@ -67,6 +68,7 @@ const tablePath = computed(() => tableReturn.value?.path ?? focusPath.value)
 const tableAvailable = computed(() => tableColumns(tableValue.value).length > 0)
 async function inspectRow(path) {
   tableReturn.value ??= { value: previewValue.value, path: focusPath.value }
+  searchPath.value = path
   focusPath.value = path
   table.value = false
   raw.value = false
@@ -79,6 +81,7 @@ const streamEvents = computed(() => props.result.stream?.events ?? [])
 const textPage = ref(1)
 const navigation = ref(null)
 const focusPath = ref([])
+const searchPath = ref([])
 const preview = ref(null)
 const breadcrumbList = ref(null)
 const scrollPositions = new Map()
@@ -94,6 +97,7 @@ async function focusNode(path) {
   if (preview.value) scrollPositions.set(JSON.stringify(focusPath.value), preview.value.scrollTop)
   navigationId++
   navigation.value = null
+  searchPath.value = path
   focusPath.value = path
   await nextTick()
   if (!preview.value) return
@@ -186,6 +190,7 @@ watch(
     tableReturn.value = null
     navigation.value = null
     focusPath.value = responseCollection(props.operation, result)?.path ?? []
+    searchPath.value = focusPath.value
     navigationId++
   },
   { immediate: true }
@@ -200,7 +205,7 @@ async function reveal(match, scroll = true) {
     table.value = false
   }
   // Deep documents are shown at their containing object rather than mounting thousands of ancestors.
-  focusPath.value = match.path.length > 32 ? match.path.slice(0, -1) : []
+  if (!searchPath.value.length) focusPath.value = match.path.length > 32 ? match.path.slice(0, -1) : []
   await nextTick()
   await nextTick()
   if (!scroll || id !== navigationId) return
@@ -224,6 +229,7 @@ function inspectEvent(event) {
   raw.value = false
   table.value = false
   focusPath.value = []
+  searchPath.value = []
   textPage.value = 1
   navigation.value = null
 }
@@ -235,6 +241,7 @@ function backToStream() {
   raw.value = false
   table.value = false
   focusPath.value = []
+  searchPath.value = []
   textPage.value = 1
 }
 function showTable() {
@@ -264,6 +271,7 @@ function showRaw() {
 function fullResponse() {
   const previous = tableReturn.value
   focusPath.value = previous?.path ?? []
+  searchPath.value = focusPath.value
   table.value = Boolean(previous)
   raw.value = false
   tableReturn.value = null
@@ -397,6 +405,7 @@ function closeDetails(event) {
         ref="payloadFinder"
         v-if="result.json !== undefined"
         :result="result"
+        :search-path="searchPath"
         :selectors="selectors"
         :can-select="canSelect"
         @reveal="reveal"
