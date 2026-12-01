@@ -115,10 +115,12 @@ function toggleGroup(name) {
             :aria-current="activeGroup === group.name && activeOperation === operation.key ? 'page' : undefined"
             @click="$emit('select-operation', operation, group.name)"
           >
-            <span class="method" :data-method="operation.method">{{ operation.method }}</span>
+            <span class="catalog-operation-meta">
+              <span class="catalog-method" :data-method="operation.method">{{ operation.method }}</span>
+              <small v-if="operation.deprecated" class="deprecated-label">Deprecated</small>
+            </span>
             <code v-if="showPaths">{{ operation.path }}</code>
             <strong v-else>{{ operation.name }}</strong>
-            <small v-if="operation.deprecated" class="deprecated-label">Deprecated</small>
           </button>
         </li>
       </ul>
@@ -161,22 +163,23 @@ function toggleGroup(name) {
 .catalog ul { list-style: none; padding: 0 0 0 .75rem; margin: .125rem 0 .5rem; }
 .catalog-operation {
   display: grid;
-  grid-template-columns: 3.5rem minmax(0, 1fr);
-  align-items: center;
-  gap: .5rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .125rem;
   width: 100%;
-  padding: .4375rem .5rem;
+  padding: .3125rem .5rem;
   text-align: left;
   font-size: .8rem;
   overflow-wrap: anywhere;
 }
 .compact .catalog-operation { padding-block: .2rem; min-height: 24px; }
 .compact .group-label { padding-block: .25rem; }
-.compact .deprecated-label { margin-block-start: -.2rem; }
-.catalog-operation .method { justify-self: start; font-size: .625rem; }
-.catalog-operation.deprecated { color: var(--muted); }
-.catalog-operation.deprecated .method { filter: grayscale(1); }
-.deprecated-label { grid-column: 2; color: var(--muted); font-size: .68rem; margin-block-start: -.35rem; }
+.catalog-operation-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .4rem; }
+.catalog-method { color: var(--accent); font-size: .625rem; line-height: 1.15; font-weight: 700; }
+.catalog-method[data-method="POST"] { color: light-dark(#18507d, #9dcfff); }
+.catalog-method[data-method="PUT"], .catalog-method[data-method="PATCH"] { color: light-dark(#755018, #ffd08a); }
+.catalog-method[data-method="DELETE"] { color: light-dark(#8f2225, #ffaeb1); }
+.catalog-operation.deprecated, .catalog-operation.deprecated .catalog-method, .deprecated-label { color: var(--muted); }
+.deprecated-label { font-size: .625rem; line-height: 1.15; }
 .catalog-operation strong { font-weight: 550; }
 .catalog-operation[aria-current] { background: var(--accent-soft); box-shadow: inset 2px 0 var(--accent); }
 @media (max-width: 760px) {
