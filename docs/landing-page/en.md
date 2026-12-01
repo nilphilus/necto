@@ -21,7 +21,7 @@ Go from “what did I get?” to “what can I do next?” Keep the data, the co
 - **Follow the data:** select an invoice, choose a related request, and carry its ID forward. Review or edit before sending.
 - **Replay the flow:** save a request chain and run it with values from fresh responses. Inspect each step and its value sources.
 - **Build a scenario.** Connect parallel requests on a canvas and combine their responses in later steps. Share variables, generate test data, pause for input, or poll for a response value.
-- **Find your object:** search the whole response, jump to the matching page, and select the object you need.
+- **Focus on a response:** open a branch, search within it, and use breadcrumbs to return to the whole response.
 - **See the connections:** explore separate entity and endpoint graphs, inspect a node, and open its request.
 
 ## From request to verification

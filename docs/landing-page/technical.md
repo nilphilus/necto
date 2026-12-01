@@ -74,7 +74,7 @@ Builder workflows run in the browser and can be shared as JSON definitions. CI e
 
 ## Large responses
 
-Preview renders arrays and objects in local pages of 25 entries. Page changes do not call the API or modify its pagination. Whole-response search runs in a worker and can reveal mapped objects on other pages. Long strings and raw text are paged; downloading saves the full original text.
+Preview renders arrays and objects in local pages of 25 entries. Page changes do not call the API or modify its pagination. Search runs in a worker and can reveal mapped objects on other pages. In Focus mode, search is limited to the selected branch. The breadcrumb takes you back to the full response. Long strings and raw text are paged; downloading saves the full original text.
 
 Large JSON is parsed in a background worker. The full response and parsed JSON still occupy browser memory: pagination bounds rendering, not download size or memory use. Device, browser and payload shape affect performance. See [limits and measurements](../../Necto.UI/README.md#large-responses).
 

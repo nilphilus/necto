@@ -21,7 +21,7 @@ Dla programistów i QA pracujących z API ASP.NET Core.
 - **Podążaj za danymi:** wybierz fakturę i wykorzystaj jej ID w powiązanym requeście. Sprawdź lub popraw dane przed wysłaniem.
 - **Powtórz przepływ:** zapisz łańcuch i uruchom go z wartościami ze świeżych odpowiedzi.
 - **Zbuduj scenariusz.** Połącz równoległe requesty na diagramie i wykorzystaj ich wyniki w kolejnych krokach. Współdziel zmienne, generuj dane testowe i zatrzymuj wykonanie, aby uzupełnić dane. Odpytuj API, aż odpowiedź będzie zawierać oczekiwaną wartość.
-- **Znajdź obiekt:** przeszukuj całą odpowiedź, przejdź do właściwej strony i zaznacz wynik.
+- **Skup się na fragmencie odpowiedzi:** otwórz gałąź, przeszukaj ją i wróć do całej odpowiedzi przez ścieżkę nad podglądem.
 - **Zobacz połączenia:** poznaj graf encji lub endpointów i otwórz właściwy request.
 
 ## Od wysłania requestu do weryfikacji
