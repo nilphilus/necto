@@ -104,7 +104,7 @@ function toggleGroup(name) {
           <span>{{ group.name }}</span>
           <small>{{ group.operations.length }}</small>
         </button>
-        <DescriptionHelp :label="'About group ' + group.name" :description="group.description" />
+        <DescriptionHelp :label="'About group ' + group.name" :description="group.description" :external-docs="group.externalDocs" />
       </h3>
       <ul v-show="isExpanded(group.name)" :id="group.id">
         <li v-for="operation in group.operations" :key="operation.key">
