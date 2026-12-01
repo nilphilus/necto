@@ -34,6 +34,7 @@ export function readOperations(spec, api = { id: 'local' }) {
         apiId: api.id,
         apiName: api.name ?? spec.info?.title ?? 'Local API',
         configuration: api.configuration,
+        documentUrl: api.documentUrl ?? api.configuration?.openApiUrl,
         usePresets: api.usePresets ?? false,
         path,
         method: verb,
@@ -96,7 +97,7 @@ export function useCatalog(authentication) {
   const documentSource = ref({ kind: 'server', name: 'Server document' })
   const externalApis = useExternalApis(configuration, authentication)
   const operations = computed(() => spec.value ? [
-    ...readOperations(spec.value),
+    ...readOperations(spec.value, { id: 'local', documentUrl: configuration.value?.openApiUrl }),
     ...externalApis.contexts.value.flatMap(api => readOperations(api.document, api)),
   ] : [])
   const groups = computed(() => {

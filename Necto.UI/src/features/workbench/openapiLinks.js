@@ -1,4 +1,16 @@
 import { pointerPath } from './assertions.js'
+import { fragmentPath } from '../openapi-inspector/references.js'
+
+function operationReference(reference, operation) {
+  if (typeof reference !== 'string') return undefined
+  if (reference.startsWith('#')) return { path: fragmentPath(reference), apiId: operation.apiId }
+  try {
+    const url = new URL(reference, operation.documentUrl)
+    const path = fragmentPath(url.hash)
+    url.hash = ''
+    return { path, documentUrl: url.href }
+  } catch { return undefined }
+}
 export function openApiMappingLinks(operations) {
   const links = []
   for (const from of operations)
@@ -7,17 +19,15 @@ export function openApiMappingLinks(operations) {
       for (const [linkName, rawLink] of Object.entries(response?.links ?? {})) {
         const link = from.resolve(rawLink)
         if (!link || link.server || Boolean(link.operationId) === Boolean(link.operationRef)) continue
-        const matches = operations.filter(
-          (operation) =>
-            operation.apiId === from.apiId &&
-            (link.operationId
-              ? operation.id === link.operationId
-              : link.operationRef ===
-                '#/paths/' +
-                  operation.path.replaceAll('~', '~0').replaceAll('/', '~1') +
-                  '/' +
-                  operation.method.toLowerCase())
-        )
+        const reference = operationReference(link.operationRef, from)
+        const matches = operations.filter(operation => {
+          if (link.operationId) return operation.apiId === from.apiId && operation.id === link.operationId
+          if (!reference?.path || reference.path.length !== 3 || reference.path[0] !== 'paths') return false
+          const sameDocument = reference.documentUrl
+            ? reference.documentUrl === operation.documentUrl
+            : reference.apiId === operation.apiId
+          return sameDocument && reference.path[1] === operation.path && reference.path[2] === operation.method.toLowerCase()
+        })
         if (matches.length !== 1) continue
         const to = matches[0]
         const entries = [
