@@ -44,6 +44,7 @@ export function readOperations(spec, api = { id: 'local' }) {
         name: operation.summary || operation.operationId || path,
         description: operation.description,
         externalDocs: operation.externalDocs,
+        callbacks: operation.callbacks,
         accessHint: operation['x-necto-access'],
         tags: (operation.tags?.length ? [...new Set(operation.tags)] : ['Other'])
           .map(tag => api.id === 'local' ? tag : `${api.name} [${api.id}] · ${tag}`),
