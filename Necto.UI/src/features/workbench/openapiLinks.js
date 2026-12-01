@@ -11,6 +11,20 @@ function operationReference(reference, operation) {
     return { path, documentUrl: url.href }
   } catch { return undefined }
 }
+function linkServer(server, operation) {
+  if (typeof server?.url !== 'string') return undefined
+  try {
+    const expanded = server.url.replace(/\{([^{}]+)\}/g, (_, name) => {
+      const value = server.variables?.[name]?.default
+      if (typeof value !== 'string') throw new Error('Missing server variable')
+      return value
+    })
+    const url = new URL(expanded, operation.documentUrl)
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) return undefined
+    return { url: url.href }
+  } catch { return undefined }
+}
+
 export function openApiMappingLinks(operations) {
   const links = []
   for (const from of operations)
@@ -18,7 +32,7 @@ export function openApiMappingLinks(operations) {
       const response = from.resolve(raw)
       for (const [linkName, rawLink] of Object.entries(response?.links ?? {})) {
         const link = from.resolve(rawLink)
-        if (!link || link.server || Boolean(link.operationId) === Boolean(link.operationRef)) continue
+        if (!link || Boolean(link.operationId) === Boolean(link.operationRef)) continue
         const reference = operationReference(link.operationRef, from)
         const matches = operations.filter(operation => {
           if (link.operationId) return operation.apiId === from.apiId && operation.id === link.operationId
@@ -30,6 +44,8 @@ export function openApiMappingLinks(operations) {
         })
         if (matches.length !== 1) continue
         const to = matches[0]
+        const server = link.server === undefined ? undefined : linkServer(link.server, from)
+        if (link.server !== undefined && !server) continue
         const entries = [
           ...Object.entries(link.parameters ?? {}).map(([name, value]) => ({
             name,
@@ -40,7 +56,7 @@ export function openApiMappingLinks(operations) {
             ? [{ name: null, value: link.requestBody, location: 'body' }]
             : [])
         ]
-        if (!entries.length) links.push({ from, to, navigationOnly: true,
+        if (!entries.length) links.push({ from, to, server, navigationOnly: true,
           source: { responseStatus: status }, origin: 'openapi', linkName, description: link.description, match: 'OpenAPI Link' })
         for (const entry of entries) {
           const expression = typeof entry.value === 'string' && entry.value.startsWith('$response.body#')
@@ -79,6 +95,7 @@ export function openApiMappingLinks(operations) {
           links.push({
             from,
             to,
+            server,
             location,
             name,
             source: {

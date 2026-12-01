@@ -278,7 +278,7 @@ export function resolveRequestTarget(operation, configuration, draft) {
     url: requestUrl(scopedOperation, scopedConfiguration),
     server: scopedOperation.requestServer ?? profile ??
       (scopedConfiguration.overrideServer ? undefined : operation.server),
-    source: selected ? 'This request' : profile ? 'API default' : 'API configuration',
+    source: selected ? 'This request' : operation.requestServer ? 'OpenAPI Link' : profile ? 'API default' : 'API configuration',
   }
 }
 

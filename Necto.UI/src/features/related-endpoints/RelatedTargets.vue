@@ -7,7 +7,7 @@ defineEmits(['follow', 'edit-preset', 'search-response', 'open-source'])
 <template>
   <section v-if="targets.length" class="related-targets" aria-label="Continue from this response">
     <ul>
-      <RelatedTarget v-for="target in targets" :key="target.operation.key" :target="target" :can-send="canSend" :sources-for="sourcesFor" @open-source="$emit('open-source', $event)"
+      <RelatedTarget v-for="target in targets" :key="target.key" :target="target" :can-send="canSend" :sources-for="sourcesFor" @open-source="$emit('open-source', $event)"
         @search-response="$emit('search-response', $event)" @follow="(operation, choices, send) => $emit('follow', operation, choices, send)" @edit-preset="$emit('edit-preset', $event)" />
     </ul>
   </section>

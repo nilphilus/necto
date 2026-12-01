@@ -12,7 +12,7 @@ export function useRelatedTargets(current, { targetsFor, sourcesFor, createDraft
 
     const selected = result.selectedPath
       ? targetsFor(operation, result) : []
-    const selectedByTarget = new Map(selected.map(target => [target.operation.key, target.candidates]))
+    const selectedByTarget = new Map(selected.map(target => [target.key, target.candidates]))
 
     return targetsFor(operation, { ...result, selectedPath: undefined }).map(target => {
       const destination = target.operation
@@ -29,10 +29,10 @@ export function useRelatedTargets(current, { targetsFor, sourcesFor, createDraft
 
       return {
         ...target,
-        drafts: draftFor(result, destination.key),
+        drafts: draftFor(result, target.key),
         presetInputs: presetInputs(destination, createDraft(destination).body, values),
         sourceParameters,
-        selectedCandidates: selectedByTarget.get(destination.key) ?? [],
+        selectedCandidates: selectedByTarget.get(target.key) ?? [],
         candidates,
       }
     }).sort((a, b) =>
