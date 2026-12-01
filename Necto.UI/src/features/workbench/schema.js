@@ -67,6 +67,12 @@ export function schemaIssues(
       add(`maximum length ${schema.maxLength}`)
   }
   if (type === 'object') {
+    if (schema.propertyNames !== undefined)
+      for (const name of Object.keys(value)) {
+        if (budget.remaining <= 0) break
+        if (schemaIssues(name, schema.propertyNames, resolve, path, budget, depth + 1).length)
+          add(`property name ${JSON.stringify(name)} is not allowed`)
+      }
     for (const name of schema.required ?? [])
       if (!Object.hasOwn(value, name)) add(`${name} is required`)
     for (const [name, required] of Object.entries(schema.dependentRequired ?? {})) {
@@ -96,6 +102,26 @@ export function schemaIssues(
         )
   }
   if (type === 'array') {
+    if (schema.uniqueItems === true) {
+      duplicate: for (let index = 1; index < value.length && budget.remaining > 0; index++)
+        for (let previous = 0; previous < index && budget.remaining-- > 0; previous++)
+          if (jsonEqual(value[index], value[previous])) {
+            add(`items ${previous} and ${index} must be unique`)
+            break duplicate
+          }
+    }
+    if (schema.contains !== undefined) {
+      let matches = 0
+      let index = 0
+      for (; index < value.length && budget.remaining > 0; index++)
+        if (!schemaIssues(value[index], schema.contains, resolve, path, budget, depth + 1).length)
+          matches++
+      const minimum = schema.minContains ?? 1
+      if (schema.maxContains !== undefined && matches > schema.maxContains)
+        add(`at most ${schema.maxContains} items may match contains`)
+      if (index === value.length && matches < minimum)
+        add(`at least ${minimum} items must match contains`)
+    }
     if (schema.minItems !== undefined && value.length < schema.minItems)
       add(`minimum ${schema.minItems} items`)
     if (schema.maxItems !== undefined && value.length > schema.maxItems)
