@@ -52,7 +52,7 @@ function searchField(field) {
   const name = [...names][0]
   return names.size === 1 && typeof name === 'string' ? name : ''
 }
-const quickSend = computed(() => ['GET', 'HEAD'].includes(props.target.operation.method) && !props.target.operation.requestBody)
+const quickSend = computed(() => !props.target.server && ['GET', 'HEAD'].includes(props.target.operation.method) && !props.target.operation.requestBody)
 const ready = computed(() => props.canSend(props.target.operation, choices.value))
 </script>
 
@@ -65,6 +65,7 @@ const ready = computed(() => props.canSend(props.target.operation, choices.value
     </div>
     <div class="destination-title">
       <strong>{{ target.operation.name }}</strong>
+      <small v-if="target.server">Server: {{ target.server.url }}</small>
       <small v-if="target.operation.deprecated">Deprecated</small>
       <small v-if="target.preferred" class="link-origin">OpenAPI Link</small>
       <DescriptionHelp :label="(target.preferred ? 'About link to ' : 'Why related request ') + target.operation.name" :description="target.description" />

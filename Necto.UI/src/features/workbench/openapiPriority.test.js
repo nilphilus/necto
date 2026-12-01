@@ -22,9 +22,21 @@ test('unavailable Link values fall back to mappings; default is not preferred ov
  assert.equal(error.length,1);assert.equal(error[0].operation.id,'Other');assert.equal(error[0].preferred,true)
  assert.equal(related.targetsFor(ops[0],{ok:true,status:200,incomplete:true,json:{id:42}}).length,0)
 })
-test('ambiguous or overridden Link destinations are not silently executed',()=>{
- const copy=structuredClone(doc);copy.paths['/source'].get.responses[200].links.preferred.server={url:'https://other.test'}
- assert.equal(resolveMappingLinks(readOperations(copy),[]).some(x=>x.to.id==='Detail'),false)
+test('Link servers resolve against the source document and stay separate from inferred targets', t => {
+  const copy = structuredClone(doc)
+  const link = copy.paths['/source'].get.responses[200].links.preferred
+  link.server = { url: '../{stage}', variables: { stage: { default: 'sandbox' } } }
+  const ops = readOperations(copy, { id: 'local', documentUrl: 'https://api.test/docs/openapi.json' })
+  const scope = effectScope()
+  t.after(() => scope.stop())
+  const related = scope.run(() => useRelatedEndpoints(ref({}), ref(ops), ref([{ id: 'local', mappings: [mapping('Detail')] }])))
+  const targets = related.targetsFor(ops[0], { ok: true, status: 200, json: { id: 42 } })
+  assert.equal(targets.length, 2)
+  assert.equal(targets[0].operation.requestServer.url, 'https://api.test/sandbox')
+  assert.equal(targets[0].candidates[0].value, 42)
+  assert.equal(targets[1].server, undefined)
+  link.server = { url: 'https://user:pass@api.test/' }
+  assert.equal(resolveMappingLinks(ops, []).some(item => item.to.id === 'Detail'), false)
 })
 
 test('constant and parameterless Links work without a JSON response; exact statuses override ranges',t=>{

@@ -198,22 +198,33 @@ export function useRelatedEndpoints(configuration, operations, externalContexts 
   }
 
   function targetsFor(operation, result) {
-    const byTarget = new Map(), declared = new Map(), descriptions = new Map()
+    const byTarget = new Map()
     for (const link of links.value) {
       if (link.from.key !== operation.key || link.objectPath) continue
       const values = mappedEntries(link, result)
       if (!values.length) continue
-      if (link.description) descriptions.set(link.to, [...(descriptions.get(link.to) ?? []), link.description])
-      if (link.origin === 'openapi') declared.set(link.to, [...(declared.get(link.to) ?? []), link.description].filter(Boolean))
-      const matches = byTarget.get(link.to) ?? new Map()
+      const key = link.server ? JSON.stringify([link.to.key, link.server.url]) : link.to.key
+      if (!byTarget.has(key)) byTarget.set(key, {
+        key,
+        operation: link.server ? { ...link.to, requestServer: link.server } : link.to,
+        server: link.server,
+        candidates: new Map(),
+        preferred: false,
+        descriptions: new Set(),
+      })
+      const target = byTarget.get(key)
+      if (link.description) target.descriptions.add(link.description)
+      if (link.origin === 'openapi') target.preferred = true
       for (const entry of link.navigationOnly ? [] : values) {
         const value = entry.value
-        const key = JSON.stringify([link.location, link.name, value])
-        if (!matches.has(key)) matches.set(key, { location: link.location, name: link.name, value, ...provenance(link, entry, result) })
+        const candidateKey = JSON.stringify([link.location, link.name, value])
+        if (!target.candidates.has(candidateKey))
+          target.candidates.set(candidateKey, { location: link.location, name: link.name, value, ...provenance(link, entry, result) })
       }
-      byTarget.set(link.to, matches)
     }
-    return [...byTarget].map(([operation, matches]) => ({ operation, candidates: [...matches.values()], preferred: declared.has(operation), description: [...new Set(descriptions.get(operation) ?? [])].join('\n\n') }))
+    return [...byTarget.values()].map(({ candidates, descriptions, ...target }) => ({
+      ...target, candidates: [...candidates.values()], description: [...descriptions].join('\n\n'),
+    }))
   }
 
   function choicesFor(operation, location, name, results, objectPath) {
