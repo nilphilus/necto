@@ -55,7 +55,7 @@ export function payloadSnapshot(draft) {
     binaryAttachmentRequired: Boolean(
       draft.binaryFile || draft.binaryAttachmentRequired
     ),
-    formFields: draft.formFields?.map(({ files, ...row }) => ({
+    formFields: draft.formFields?.map(({ files, partHeaders, ...row }) => ({
       ...row,
       files: [],
       attachmentRequired: Boolean(files?.length || row.attachmentRequired)
@@ -123,6 +123,43 @@ function appendEncodedField(append, row, encoding) {
   } else append(row.name, value)
 }
 
+const multipartBoundaries = new WeakMap()
+
+export function multipartHeaders(operation, mediaType, field) {
+  if (mediaType !== 'multipart/form-data') return []
+  const headers = operation.requestBody?.content?.[mediaType]?.encoding?.[field]?.headers
+  return Object.entries(headers ?? {}).flatMap(([name, reference]) => {
+    if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name) ||
+        /^(content-type|content-disposition|content-length|transfer-encoding)$/i.test(name)) return []
+    const header = operation.resolve(reference)
+    if (!header) return []
+    const schema = operation.resolve(header.schema)
+    const fallback = header.example ?? schema?.default ?? schema?.example
+    return [{ name, required: header.required === true, fallback: fallback == null ? '' : String(fallback) }]
+  })
+}
+
+function serializeMultipart(form, draft, headersByField) {
+  let boundary = multipartBoundaries.get(draft)
+  if (!boundary) {
+    boundary = 'necto-' + globalThis.crypto.randomUUID()
+    multipartBoundaries.set(draft, boundary)
+  }
+  const quote = value => String(value).replace(/[\r\n"]/g, char => ({ '\r': '%0D', '\n': '%0A', '"': '%22' })[char])
+  const parts = []
+  for (const [name, value] of form) {
+    let head = `--${boundary}\r\nContent-Disposition: form-data; name="${quote(name)}"`
+    if (value instanceof Blob) {
+      if (value.name) head += `; filename="${quote(value.name)}"`
+      head += `\r\nContent-Type: ${value.type || 'application/octet-stream'}`
+    }
+    for (const [key, entry] of headersByField.get(name) ?? []) head += `\r\n${key}: ${entry}`
+    parts.push(head + '\r\n\r\n', value, '\r\n')
+  }
+  parts.push(`--${boundary}--\r\n`)
+  return new Blob(parts, { type: `multipart/form-data; boundary=${boundary}` })
+}
+
 export function buildNonJsonBody(operation, draft, type) {
   if (
     type === 'multipart/form-data' ||
@@ -132,6 +169,7 @@ export function buildNonJsonBody(operation, draft, type) {
     const result =
       type === 'multipart/form-data' ? new FormData() : new URLSearchParams()
     const reservedIndexes = new Set()
+    const headersByField = new Map()
     let fieldIndex = 0
     for (const row of rows) {
       if (!row.enabled) {
@@ -163,6 +201,15 @@ export function buildNonJsonBody(operation, draft, type) {
         }, row, fieldEncoding)
         continue
       }
+      const headers = multipartHeaders(operation, type, row.name).flatMap(({ name, required, fallback }) => {
+        const supplied = row.partHeaders && Object.hasOwn(row.partHeaders, name) ? row.partHeaders[name] : fallback
+        if (!supplied && required) throw new Error(`${row.name}: ${name} is required.`)
+        if (!supplied) return []
+        if (typeof supplied !== 'string' || /[\x00-\x1f\x7f]/.test(supplied))
+          throw new Error(`${row.name}: invalid value for ${name}.`)
+        return [[name, supplied]]
+      })
+      if (headers.length) headersByField.set(row.name, headers)
       const partType = type === 'multipart/form-data'
         ? fieldEncoding?.contentType
         : undefined
@@ -178,6 +225,7 @@ export function buildNonJsonBody(operation, draft, type) {
         }
       }
     }
+    if (headersByField.size) return serializeMultipart(result, draft, headersByField)
     if (reservedIndexes.size) {
       // Keep form separators and the plus sign escaped to preserve decoded values.
       return result.toString().split('&').map((field, index) => {

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, useId, watch } from 'vue'
 import ExpandedBodyEditor from './ExpandedBodyEditor.vue'
-import { bodyContent, formFields, isJson } from './body.js'
+import { bodyContent, formFields, isJson, multipartHeaders } from './body.js'
 import { schemaIssues } from './schema.js'
 import { initialPayload } from '../request-runner/request.js'
 import { schemaTemplate, formatTemplate, TemplateLimitError, TEMPLATE_NOTICE } from '../request-runner/schemaTemplate.js'
@@ -157,6 +157,15 @@ watch(
             :required="row.required"
             :placeholder="row.multiple ? 'JSON array or single value' : ''"
         /></label>
+        <details v-if="multipartHeaders(operation, media[0], row.name).length" class="part-headers">
+          <summary>Part headers</summary>
+          <label v-for="header in multipartHeaders(operation, media[0], row.name)" :key="header.name">
+            {{ header.name }}
+            <input :value="row.partHeaders?.[header.name] ?? header.fallback"
+              :disabled="!row.enabled" :required="row.enabled && header.required"
+              @input="(row.partHeaders ??= Object.create(null))[header.name] = $event.target.value" />
+          </label>
+        </details>
       </div>
     </template>
     <label v-else-if="binary"
@@ -206,6 +215,7 @@ watch(
   </div>
 </template>
 <style scoped>
+.part-headers { grid-column: 2; }
 .body-editor {
   display: grid;
   gap: 0.5rem;
