@@ -1,4 +1,5 @@
 <script setup>
+import { responseCallbacks } from './responseCallbacks.js'
 import { expansionPlan } from './expansion.js'
 import { responseCollection } from './responseCollection.js'
 import { tablePreferenceKey } from '../workbench/previewPreferences.js'
@@ -27,6 +28,7 @@ const props = defineProps({
   stale: Boolean,
 })
 const emit = defineEmits(['select-object'])
+const callbacks = computed(() => responseCallbacks(props.operation, props.result))
 const responseTarget = computed(() => {
   try {
     const url = new URL(props.result.sentRequest.url)
@@ -380,6 +382,21 @@ function closeDetails(event) {
               <dd>{{ value }}</dd></template
             >
           </dl>
+          <details v-if="callbacks.length">
+            <summary>OpenAPI callbacks</summary>
+            <div v-for="callback in callbacks" :key="callback.name + callback.expression">
+              <strong>{{ callback.name }}</strong>
+              <p><code>{{ callback.address ?? callback.expression }}</code></p>
+              <p v-if="!callback.address">Address could not be resolved from this request and response.</p>
+              <ul>
+                <li v-for="entry in callback.operations" :key="entry.method">
+                  {{ entry.method }}<template v-if="entry.summary"> · {{ entry.summary }}</template>
+                  <template v-if="entry.types.length"> · {{ entry.types.join(', ') }}</template>
+                  <template v-if="entry.statuses.length"> · expected {{ entry.statuses.join(', ') }}</template>
+                </li>
+              </ul>
+            </div>
+          </details>
           <p v-if="result.json !== undefined">
             Preview pagination does not change the API response. Select a mapped object to fill
             related request fields.
