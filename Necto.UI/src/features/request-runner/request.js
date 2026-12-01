@@ -1,3 +1,4 @@
+import { xmlTemplate } from './xmlTemplate.js'
 import { composedChoices } from '../workbench/schema.js'
 import { bodyPolicy } from '../workbench/sensitiveSchema.js'
 import { sensitiveTransport } from '../workbench/privacy.js'
@@ -91,6 +92,8 @@ export function initialPayload(operation, mediaType) {
     const content = entry?.[1]
     if (entry && !isJson(entry[0])) {
       const example = content.example ?? Object.values(content.examples ?? {}).map(operation.resolve).find(value => value && Object.hasOwn(value, 'value'))?.value
+      if (/(?:\/|\+)xml(?:;|$)/i.test(entry[0]) && content.schema && typeof example !== 'string')
+        return { body: xmlTemplate(operation, content.schema, example), notice: '' }
       if (typeof example === 'string' && example.length > TEMPLATE_CHARACTER_LIMIT) throw new TemplateLimitError()
       return { body: example === undefined ? '' : typeof example === 'string' ? example : formatTemplate(example), notice: '' }
     }
