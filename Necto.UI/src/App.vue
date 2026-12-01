@@ -883,7 +883,7 @@ function removeScenario(id) {
     </header>
 
     <p v-if="liveDemo" class="demo-notice">
-      <strong>Fake API demo</strong> · Runs in your browser and simulates the .NET FastEndpoints API. Demo data resets on refresh.
+      <strong>Fake API demo</strong> · Simulates the .NET FastEndpoints API in your browser. API records reset on refresh. <a href="../">About Necto</a>
     </p>
 
     <AuthorizationDialog

@@ -45,7 +45,7 @@ The [GitHub Pages workflow](../../.github/workflows/pages.yml) deploys `docs/lan
 
 ## Content decisions
 
-Lead with response-to-request value reuse, then show saved chains, Scenario Builder, whole-response search and graph views in one gallery. The workbench section covers protected APIs, request and response formats, checks and CI reports. Installation details and implementation limits live on the technical page.
+Lead with response-to-request value reuse, then show saved chains, Scenario Builder, focused response search and graph views in one gallery. The workbench section covers protected APIs, request and response formats, checks and CI reports. Installation details and implementation limits live on the technical page.
 
 Retain the repository tagline **OpenAPI UI with a backbone.** Use the `Necto.OpenApi` package name. The gallery covers features from the repository, and the technical guide explains how to try them from the samples if the published package has an earlier UI.
 
@@ -53,13 +53,13 @@ The short **Why Necto?** note links the name to Latin *nectō* (to bind or conne
 
 ## Screenshot provenance
 
-Captured from SampleApi with the UI from main `3286b4b` at 1366 × 900:
+Captured in Chromium at 1366 × 900 from the FastEndpoints live demo built with the Necto 0.24.2 UI (main `888c21b`, with the refreshed demo notice):
 
-- `workflow.png`: invoice 42 selected, related requests pinned beside the response.
-- `scenarios.png`: replay of Invoices → Invoice lines → Invoice line.
-- `search.png`: search for 100999 in a 1000-record response; mapped object selected on its later Preview page.
-- `graph.png`: endpoint graph opened from Invoice lines, fitted to view.
-
-`scenario-builder.png` comes from the [Scenario Builder documentation](../scenario-builder/images/connection-map.png), whose capture shows the request map and selected response.
+- `workflow.png` shows a selected invoice and its related requests.
+- `scenarios.png` shows the starter scenario in the library.
+- `scenario-builder.png` shows the building billing workflow on the canvas.
+- `search.png` shows Find scoped to a focused invoice.
+- `graph.png` shows the connections for Get invoice details.
+- `openapi-inspector.png` shows the schema reached from a reference in the invoice details contract.
 
 Use sample data only when refreshing these assets. Keep the complete original captures for the image viewer. Product buttons in screenshots are images; the separate interactive example is the working, browser-local demonstration.
