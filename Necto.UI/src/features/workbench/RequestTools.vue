@@ -19,6 +19,19 @@ const props = defineProps({
   hideTrigger: Boolean,
   prepare: Function
 })
+const responseFormats = computed(() => [...new Set(
+  Object.values(props.operation.responses ?? {}).flatMap(response =>
+    Object.keys(props.operation.resolve(response)?.content ?? {}))
+)])
+const accept = computed({
+  get: () => new Headers(props.session.extraHeaders).get('Accept') ?? '',
+  set: value => {
+    const headers = new Headers(props.session.extraHeaders)
+    if (value) headers.set('Accept', value)
+    else headers.delete('Accept')
+    props.session.extraHeaders = Object.fromEntries(headers)
+  },
+})
 const emit = defineEmits(['closed', 'edit-request', 'capture-requests', 'inspect-openapi'])
 const closeTarget = ref(null)
 function restoreFocus() { const target = closeTarget.value?.isConnected ? closeTarget.value : trigger.value; closeTarget.value = null; target?.focus(); emit('closed', target) }
@@ -211,6 +224,14 @@ function resetServer() {
         Select a mapped value from a response to create a binding.
       </p>
     </section>
+    <label v-if="tab === 'Configure' && responseFormats.length > 1">
+      Response format
+      <select v-model="accept">
+        <option value="">Server default</option>
+        <option v-if="accept && !responseFormats.includes(accept)" :value="accept">{{ accept }}</option>
+        <option v-for="format in responseFormats" :key="format" :value="format">{{ format }}</option>
+      </select>
+    </label>
     <details v-if="tab === 'Configure'" :id="sectionId('Checks')" :open="requestedSection === 'Checks'" class="configure-group"><summary>Response checks</summary>
       <ResponseChecksEditor :session="session" />
     </details>
