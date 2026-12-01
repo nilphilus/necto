@@ -187,7 +187,16 @@ export function hasPresetFor(operation, body, values) {
   return [...values.keys()].some(key => key !== bodyPresets) || applyBodyPresets(operation, body, values).applied
 }
 
+export function jsonParameterContent(parameter) {
+  const entries = Object.entries(parameter.content ?? {})
+  return entries.length === 1 && isJson(entries[0][0]) ? entries[0][1] : undefined
+}
+
 function parameterValue(operation, parameter, input) {
+  if (jsonParameterContent(parameter)) {
+    try { return JSON.stringify(typeof input === 'string' ? JSON.parse(input) : input) }
+    catch { throw new Error(`${parameter.name} must contain valid JSON.`) }
+  }
   const declaredType = operation.resolve(parameter.schema)?.type ?? composedChoices(parameter.schema, operation.resolve)?.type
   const types = Array.isArray(declaredType) ? declaredType.filter((type) => type !== 'null') : [declaredType]
   const type = types.length === 1 ? types[0] : undefined
@@ -289,7 +298,7 @@ export function buildRequest(operation, configuration, draft, values = new Map()
       continue
     }
     const value = parameterValue(operation, parameter, input)
-    const serialized = serializeParameter(parameter, value, url, path)
+    const serialized = serializeParameter(jsonParameterContent(parameter) ? { name: parameter.name, in: parameter.in } : parameter, value, url, path)
     if (parameter.in === 'path') {
       path = serialized
       if (!sensitiveTransport(operation, 'path', parameter.name)) pathParameters.set(parameter.name, value)
