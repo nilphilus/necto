@@ -1,4 +1,5 @@
 <script setup>
+import { schemaIssues } from '../workbench/schema.js'
 import { sensitiveName } from '../workbench/privacy.js'
 import { contractValues } from '../request-runner/contractValues.js'
 import DescriptionHelp from '../workbench/DescriptionHelp.vue'
@@ -197,10 +198,29 @@ function removeItem(index) {
     removeArrayItem(props.step, props.operation, props.path, index)
   })
 }
+const otherVariantInputs = computed(() => {
+  if (!variants.value.length) return []
+  const active = schema.value.properties
+  const alternate = new Set(variants.value.flatMap((_, index) =>
+    Object.keys(schemaView(props.operation, props.raw, index).properties)))
+  return [...new Set(bodyBindingsUnder(props.step.inputs, props.path))]
+    .filter(name => alternate.has(name) && !Object.hasOwn(active, name))
+})
+
 function changeVariant(index, element) {
   attempt(() => {
-    if (!window.confirm('Replace static values with the selected schema variant and keep configured value sources?')) return
+    if (!window.confirm('Switch schema variant? Compatible values and configured sources will be kept.')) return
     const next = variantTemplate(props.operation, props.raw, Number(index))
+    const previous = current()
+    const active = schemaView(props.operation, props.raw, Number(index), next)
+    const discriminator = props.operation.resolve(props.raw)?.discriminator?.propertyName
+    if (previous && next && typeof next === 'object' && !Array.isArray(next)) {
+      for (const [name, value] of Object.entries(previous)) {
+        const field = active.properties[name]
+        if (name !== discriminator && field && !schemaIssues(value, field, props.operation.resolve).length)
+          Object.defineProperty(next, name, { value, enumerable: true, configurable: true, writable: true })
+      }
+    }
     writeBody(props.step, props.operation, props.path, next)
     props.step.request.bodyVariants = {
       ...props.step.request.bodyVariants,
@@ -401,6 +421,9 @@ function changeVariant(index, element) {
           </option>
         </select></label
       >
+      <p v-if="otherVariantInputs.length" class="field-note" role="status">
+        Sources for another variant: {{ otherVariantInputs.join(', ') }}.
+      </p>
       <template v-if="recursive"
         ><p class="field-note">Recursive or deeply nested schema. Edit this subtree as JSON.</p>
         <textarea
