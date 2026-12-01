@@ -18,6 +18,10 @@ export function schemaView(operation, raw, variant=0, value, seen=new Set()) {
     ? (schemaIssues(value, schema.if, operation.resolve).length ? schema.else : schema.then)
     : undefined
   const parts=[schema,...(schema.allOf??[]).map(part=>schemaView(operation,part,0,value,next)),...(variants.length?[schemaView(operation,variants[variant]??variants[0],0,value,next)]:[]), ...(branch && typeof branch === 'object' ? [schemaView(operation, branch, 0, value, next)] : [])]
+  if (value && typeof value === 'object' && !Array.isArray(value))
+    for (const part of [...parts])
+      for (const [key, dependency] of Object.entries(part.dependentSchemas ?? {}))
+        if (Object.hasOwn(value, key)) parts.push(schemaView(operation, dependency, 0, value, next))
   const view=Object.assign(Object.create(null),...parts,{properties:Object.assign(Object.create(null),...parts.map(part=>part.properties??{})),required:[...new Set(parts.flatMap(part=>part.required??[]))]})
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     for (const part of parts)

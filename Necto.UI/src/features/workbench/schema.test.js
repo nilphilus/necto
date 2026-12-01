@@ -20,3 +20,12 @@ test('allOf choices intersect nested and referenced enum and const constraints',
   assert.deepEqual(composedChoices(schema, resolve), { type: 'string', values: ['string'] })
   assert.deepEqual(composedChoices({ allOf: [types, { const: 'number' }] }, resolve)?.values, [])
 })
+
+test('object dependencies and additional property rules apply at the declared object', () => {
+  const shape = { properties: { billing: {} }, patternProperties: { '^x-': { type: 'string' } },
+    dependentSchemas: { billing: { required: ['x-region'] } }, additionalProperties: false }
+  assert.deepEqual(schemaIssues({ billing: true, 'x-region': 'PL' }, shape), [])
+  assert.deepEqual(schemaIssues({ billing: true, other: 1 }, shape), [
+    '$: x-region is required', '$.other: value is disallowed by the schema',
+  ])
+})
