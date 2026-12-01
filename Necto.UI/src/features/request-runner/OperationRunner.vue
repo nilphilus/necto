@@ -1,4 +1,5 @@
 <script setup>
+import { jsonParameterContent } from './request.js'
 import { composedChoices } from '../workbench/schema.js'
 import ValueSourceHelp from '../related-endpoints/ValueSourceHelp.vue'
 import DescriptionHelp from '../workbench/DescriptionHelp.vue'
@@ -316,7 +317,10 @@ function sendShortcut(event) {
             <span v-else class="preset-stamp" :id="`${parameterIdPrefix}-${index}-preset`">Preset</span>
           </div>
           <template v-else>
-            <ParameterInput
+            <textarea v-if="jsonParameterContent(parameter)" :id="`${parameterIdPrefix}-${index}`"
+              v-model="session.fields[fieldKey(parameter)]" rows="3" spellcheck="false"
+              placeholder="JSON" :required="parameter.required || parameter.in === 'path'" />
+            <ParameterInput v-else
               :key="parameterSession"
               :id="`${parameterIdPrefix}-${index}`"
               v-model="session.fields[fieldKey(parameter)]"
