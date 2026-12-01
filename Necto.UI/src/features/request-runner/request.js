@@ -321,7 +321,7 @@ export function buildRequest(operation, configuration, draft, values = new Map()
         options.body = body
       }
     } else options.body = buildNonJsonBody(operation, draft, content[0])
-    if (options.body !== undefined && !(options.body instanceof FormData)) headers.set('Content-Type', content[0])
+    if (options.body !== undefined && !(options.body instanceof FormData)) headers.set('Content-Type', content[0] === 'multipart/form-data' && options.body instanceof Blob ? options.body.type : content[0])
   }
   for (const [key, value] of values) {
     if (typeof key === 'string' && key.startsWith('header:') && !declared.has(key)) headers.set(key.slice(7), value)
