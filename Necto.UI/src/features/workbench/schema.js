@@ -80,11 +80,18 @@ export function schemaIssues(
       for (const dependency of required)
         if (!Object.hasOwn(value, dependency)) add(`${dependency} is required when ${name} is present`)
     }
-    if (schema.patternProperties) {
+    for (const [name, dependency] of Object.entries(schema.dependentSchemas ?? {}))
+      if (Object.hasOwn(value, name) && budget.remaining > 0)
+        issues.push(...schemaIssues(value, dependency, resolve, path, budget, depth + 1))
+    if (schema.patternProperties || schema.additionalProperties !== undefined) {
       for (const [name, item] of Object.entries(value)) {
-        if (budget.remaining < 100) break
-        budget.remaining -= 100
-        for (const child of matchingPropertySchemas(schema, name))
+        const cost = Math.min(100, Object.keys(schema.patternProperties ?? {}).length) + 1
+        if (budget.remaining < cost) break
+        budget.remaining -= cost
+        const patterns = matchingPropertySchemas(schema, name)
+        const children = patterns.length || Object.hasOwn(schema.properties ?? {}, name)
+          ? patterns : schema.additionalProperties === undefined ? [] : [schema.additionalProperties]
+        for (const child of children)
           issues.push(...schemaIssues(item, child, resolve, `${path}.${name}`, budget, depth + 1))
       }
     }
