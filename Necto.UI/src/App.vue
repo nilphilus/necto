@@ -833,6 +833,7 @@ function removeScenario(id) {
             :summary="spec?.info?.summary"
             :description="spec?.info?.description"
             :external-docs="spec?.externalDocs"
+            :api-info="spec?.info"
           />
           <div class="api-title">
             <small v-if="documentSource.kind === 'import'" :title="documentSource.name"
@@ -847,6 +848,7 @@ function removeScenario(id) {
             :summary="spec?.info?.summary"
             :description="spec?.info?.description"
             :external-docs="spec?.externalDocs"
+            :api-info="spec?.info"
           />
         </div>
         <button
