@@ -174,8 +174,8 @@ export async function executeBlueprint(plan, { concurrency = 4, execute, signal,
         combined.throwIfAborted(); step.status = 'running'
         let response
         try {
-          response = await execute(step.operation, step.session, step.values, combined, ({ url, options }) => {
-            step.request = sentRequest({url,options})
+          response = await execute(step.operation, step.session, step.values, combined, request => {
+            step.request = sentRequest(request)
           })
         } finally { releaseSlot(); releaseSlot = undefined }
         combined.throwIfAborted()
