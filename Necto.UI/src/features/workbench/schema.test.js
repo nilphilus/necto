@@ -29,3 +29,11 @@ test('object dependencies and additional property rules apply at the declared ob
     '$: x-region is required', '$.other: value is disallowed by the schema',
   ])
 })
+
+test('scalar hints support exclusive bounds, decimal multiples and safe patterns', () => {
+  assert.deepEqual(schemaIssues(0.3, { multipleOf: 0.1, exclusiveMinimum: 0.1 }), [])
+  assert.deepEqual(schemaIssues(0.31, { multipleOf: 0.1 }), ['$: must be a multiple of 0.1'])
+  assert.deepEqual(schemaIssues(1, { minimum: 1, exclusiveMinimum: true }), ['$: must be greater than 1'])
+  assert.deepEqual(schemaIssues('🙂', { maxLength: 1 }), [])
+  assert.deepEqual(schemaIssues('abc', { pattern: '^ABC$' }), ['$: does not match the declared pattern'])
+})
