@@ -1,6 +1,6 @@
 import { xmlTemplate } from './xmlTemplate.js'
 import { composedChoices } from '../workbench/schema.js'
-import { bodyPolicy } from '../workbench/sensitiveSchema.js'
+import { bodyPolicy, hasSensitivePolicy } from '../workbench/sensitiveSchema.js'
 import { sensitiveTransport } from '../workbench/privacy.js'
 import { schemaTemplate, formatTemplate, TemplateLimitError, TEMPLATE_CHARACTER_LIMIT, TEMPLATE_NOTICE } from './schemaTemplate.js'
 import { bodyContent, buildNonJsonBody, isJson, positionalMultipart } from '../workbench/body.js'
@@ -313,6 +313,8 @@ export function buildRequest(operation, configuration, draft, values = new Map()
   const pathParameters = new Map()
   let path = operation.path
   let redactedPath = operation.path
+  const sensitiveQuery = new Set()
+  let sensitiveQuerystring = false
   let querystring
   for (const parameter of parameters) {
     const key = contextKey(parameter)
@@ -323,13 +325,26 @@ export function buildRequest(operation, configuration, draft, values = new Map()
     }
     if (parameter.in === 'querystring') {
       querystring = serializeQuerystring(operation, parameter, input)
+      sensitiveQuerystring = sensitiveTransport(operation, parameter.in, parameter.name) ||
+        Object.values(parameter.content ?? {}).some(media => hasSensitivePolicy({ schema: media.schema, resolve: operation.resolve }))
       continue
     }
     const value = parameterValue(operation, parameter, input)
-    const serialized = serializeParameter(jsonParameterContent(parameter) ? { name: parameter.name, in: parameter.in } : parameter, value, url, path)
+    const serialization = jsonParameterContent(parameter) ? { name: parameter.name, in: parameter.in } : parameter
+    const sensitive = sensitiveTransport(operation, parameter.in, parameter.name) ||
+      Object.values(parameter.content ?? {}).some(media => hasSensitivePolicy({ schema: media.schema, resolve: operation.resolve }))
+    if (parameter.in === 'query' && sensitive) {
+      const query = { searchParams: new URLSearchParams() }
+      serializeParameter(serialization, value, query, path)
+      for (const [name, entry] of query.searchParams) {
+        sensitiveQuery.add(name)
+        url.searchParams.append(name, entry)
+      }
+      continue
+    }
+    const serialized = serializeParameter(serialization, value, url, path)
     if (parameter.in === 'path') {
       path = serialized
-      const sensitive = sensitiveTransport(operation, 'path', parameter.name)
       redactedPath = serializeParameter(parameter, sensitive ? '[redacted]' : value, url, redactedPath)
       if (!sensitive) pathParameters.set(parameter.name, value)
     }
@@ -360,8 +375,8 @@ export function buildRequest(operation, configuration, draft, values = new Map()
   }
   if (options.body instanceof FormData) headers.delete('Content-Type')
   return { url, options, pathParameters, redactedPath: basePath + redactedPath,
-    sensitiveHeaders: [...headers.keys()].filter(name => sensitiveTransport(operation, 'header', name)),
-    sensitiveQuery: [...url.searchParams.keys()].filter(name => sensitiveTransport(operation, 'query', name)),
+    sensitiveHeaders: [...headers.keys()].filter(name => sensitiveTransport(operation, 'header', name) || parameters.some(parameter => parameter.in === 'header' && parameter.name.toLowerCase() === name && Object.values(parameter.content ?? {}).some(media => hasSensitivePolicy({ schema: media.schema, resolve: operation.resolve })))),
+    sensitiveQuery: [...url.searchParams.keys()].filter(name => sensitiveQuerystring || sensitiveQuery.has(name) || sensitiveTransport(operation, 'query', name)),
     bodyPolicy: bodyPolicy(operation, draft) }
 }
 
