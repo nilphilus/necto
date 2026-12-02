@@ -51,7 +51,7 @@ const type = (schema) => {
       <summary>{{ status }} · {{ response.description || 'Response' }}</summary>
       <section v-for="(media, name) in response.content" :key="name">
         <h4>{{ name }}</h4>
-        <ContractMedia :content="media" :resolve="operation.resolve" />
+        <ContractMedia :content="media" :resolve="operation.resolve" :media-type="name" />
       </section>
       <p v-if="!response.content">No response body declared.</p>
       <details v-if="response.headers">

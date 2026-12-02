@@ -3,13 +3,23 @@ import { formFields, isJson } from './body.js'
 
 export const exampleDrafts = new WeakMap()
 
-export function mediaExamples(content = {}, resolve = value => value) {
+export function mediaExamples(content = {}, resolve = value => value, mediaType = '') {
   const entries = Object.entries(content.examples ?? {}).flatMap(([name, raw]) => {
     const example = resolve(raw)
     if (!example) return []
+    const serialized = typeof example.serializedValue === 'string' ? example.serializedValue : undefined
+    let value = Object.hasOwn(example, 'dataValue') ? example.dataValue : example.value
+    let available = Object.hasOwn(example, 'dataValue') || Object.hasOwn(example, 'value')
+    if (serialized !== undefined && isJson(mediaType) && !available) {
+      try { value = JSON.parse(serialized); available = true } catch { /* Invalid serialized JSON. */ }
+    } else if (serialized !== undefined && /^(text\/)|xml|yaml|javascript/i.test(mediaType)) {
+      value = serialized
+      available = true
+    }
     return [{ id: name, name: example.summary || name, description: example.description,
-      value: example.value, available: Object.hasOwn(example, 'value'),
+      value, available,
       reason: example.externalValue ? 'External example files are not fetched.' : 'Example value is unavailable.' }]
+
   })
   // Media examples override schema examples, including external-only examples.
   if (entries.length) return entries
@@ -20,15 +30,15 @@ export function mediaExamples(content = {}, resolve = value => value) {
 }
 export function requestExamples(operation) {
   const entries = Object.entries(operation.requestBody?.content ?? {}).flatMap(([mediaType, content]) =>
-    mediaExamples(content, operation.resolve).map(example => ({ ...example, id:JSON.stringify(['body',mediaType,example.id]), kind:'body', mediaType,
+    mediaExamples(content, operation.resolve, mediaType).map(example => ({ ...example, id:JSON.stringify(['body',mediaType,example.id]), kind:'body', mediaType,
       name: example.name, subtitle: mediaType,
       available: example.available && (isJson(mediaType) || /^(text\/)|xml|yaml|javascript|multipart\/form-data|application\/x-www-form-urlencoded/i.test(mediaType)),
       reason: example.available ? 'This media type requires its file or request editor.' : example.reason })))
   for (const parameter of operation.parameters ?? []) {
     if (!['path','query','header','cookie'].includes(parameter.in)) continue
-    const content = parameter.content ? Object.values(parameter.content)[0] : parameter
-    for (const example of mediaExamples(content, operation.resolve)) entries.push({ ...example,
-      id:JSON.stringify(['parameter',parameter.in,parameter.name,example.id]),kind:'parameter',location:parameter.in,field:parameter.name,
+    const [mediaType, content] = Object.entries(parameter.content ?? {})[0] ?? ['', parameter]
+    for (const example of mediaExamples(content, operation.resolve, mediaType)) entries.push({ ...example,
+      id:JSON.stringify(['parameter',parameter.in,parameter.name,example.id]),kind:'parameter',mediaType,location:parameter.in,field:parameter.name,
       name:parameter.name+' · '+example.name, subtitle:parameter.in,
       available:example.available && parameter.in !== 'cookie', reason:parameter.in === 'cookie' ? 'Browser cookies are managed through Authorize.' : example.reason })
   }
@@ -40,7 +50,7 @@ export function applyRequestExample(operation, session, example) {
   if (example.kind === 'parameter') {
     if (!operation.parameters?.some(parameter => parameter.in === example.location && parameter.name === example.field)) throw new Error('This example parameter is no longer available.')
     const key = `${example.location}:${example.field}`
-    session.fields[key] = typeof example.value === 'object' ? JSON.stringify(example.value) : String(example.value)
+    session.fields[key] = isJson(example.mediaType ?? '') || typeof example.value === 'object' ? JSON.stringify(example.value) : String(example.value)
     session.bindings = (session.bindings ?? []).filter(binding => binding.location !== example.location || binding.name !== example.field)
   } else if (['multipart/form-data','application/x-www-form-urlencoded'].includes(example.mediaType)) {
     if (!example.value || typeof example.value !== 'object' || Array.isArray(example.value)) throw new Error('This form example must be an object.')
