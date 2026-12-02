@@ -106,11 +106,28 @@ export function useCatalog(authentication) {
     })))
     return apis.flatMap((api, index) => readOperations(api.document, api, resolve[index]))
   })
+  function describeTag(tag, tags) {
+    const parents = []
+    const visited = new Set([tag.name])
+    let current = tag
+    while (current.parent && !visited.has(current.parent) && parents.length < 20) {
+      visited.add(current.parent)
+      const parent = tags.get(current.parent)
+      if (!parent) break
+      parents.unshift(parent.summary || parent.name)
+      current = parent
+    }
+    return { ...tag, parents }
+  }
   const groups = computed(() => {
-    const metadata = new Map((spec.value?.tags ?? []).map(tag => [tag.name, tag]))
+    const metadata = new Map()
+    const addTags = (tags = [], prefix = '') => {
+      const byName = new Map(tags.map(tag => [tag.name, tag]))
+      for (const tag of tags) metadata.set(prefix + tag.name, describeTag(tag, byName))
+    }
+    addTags(spec.value?.tags)
     for (const api of externalApis.contexts.value)
-      for (const tag of api.document.tags ?? [])
-        metadata.set(`${api.name} [${api.id}] · ${tag.name}`, tag)
+      addTags(api.document.tags, `${api.name} [${api.id}] · `)
     const byTag = new Map((spec.value?.tags ?? []).map(({ name }) => [name, []]))
     for (const operation of operations.value) {
       for (const tag of operation.tags) {
@@ -119,7 +136,11 @@ export function useCatalog(authentication) {
       }
     }
     return [...byTag].filter(([, entries]) => entries.length)
-      .map(([name, operations]) => ({ name, operations, description: metadata.get(name)?.description, externalDocs: metadata.get(name)?.externalDocs }))
+      .map(([name, operations]) => {
+        const tag = metadata.get(name)
+        return { name, operations, description: tag?.description, externalDocs: tag?.externalDocs,
+          parents: tag?.parents, kind: tag?.kind, summary: tag?.summary }
+      })
   })
 
   let generation = 0, controller

@@ -27,7 +27,7 @@ const visibleGroups = computed(() => props.groups.map((group, index) => ({
   id: `catalog-group-${index}`,
   operations: group.operations.filter(operation =>
     (!hideDeprecated.value || !operation.deprecated) &&
-    `${group.name} ${operation.method} ${operation.path} ${operation.name} ${operation.id ?? ''}`
+    `${group.parents?.join(' ') ?? ''} ${group.summary ?? ''} ${group.kind ?? ''} ${group.name} ${operation.method} ${operation.path} ${operation.name} ${operation.id ?? ''}`
       .toLowerCase().includes(query.value),
   ),
 })).filter(group => group.operations.length))
@@ -101,10 +101,10 @@ function toggleGroup(name) {
           <span class="chevron" aria-hidden="true"></span>
         </button>
         <button type="button" class="group-label" :class="{ selected: activeGroup === group.name }" @click="toggleGroup(group.name)" :aria-expanded="isExpanded(group.name)" :aria-controls="group.id">
-          <span>{{ group.name }}</span>
+          <span><span v-if="group.parents?.length" class="tag-parents">{{ group.parents.join(' › ') }} › </span>{{ group.name }}</span>
           <small>{{ group.operations.length }}</small>
         </button>
-        <DescriptionHelp :label="'About group ' + group.name" :description="group.description" :external-docs="group.externalDocs" />
+        <DescriptionHelp :label="'About group ' + group.name" :summary="group.summary" :description="group.description" :context="group.kind" :external-docs="group.externalDocs" />
       </h3>
       <ul v-show="isExpanded(group.name)" :id="group.id">
         <li v-for="operation in group.operations" :key="operation.key">
@@ -156,6 +156,7 @@ function toggleGroup(name) {
 .catalog-group h3 { display: flex; align-items: stretch; margin: 0; font-size: .875rem; }
 .group-toggle { display: grid; flex: 0 0 1.75rem; place-items: center; padding: 0; }
 .group-label { display: flex; flex: 1; align-items: center; gap: .65rem; min-width: 0; padding: .5rem; font-weight: 700; text-align: left; overflow-wrap: anywhere; }
+.tag-parents { color: var(--muted); font-size: .72rem; font-weight: 500; }
 .group-label.selected { color: var(--accent); }
 .group-label small { margin-left: auto; color: var(--muted); font-weight: 500; }
 .chevron { width: .375rem; height: .375rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
