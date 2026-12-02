@@ -1,3 +1,4 @@
+import { runtimeVariantIssues } from './runtimeVariant.js'
 import { stepIssue } from './stepIssue.js'
 import { pickRandom } from './random.js'
 import { evaluateExpression, expressionContext } from './expression.js'
@@ -157,6 +158,10 @@ export async function executeBlueprint(plan, { concurrency = 4, execute, signal,
         }
         step.status = 'completed'
         return
+      }
+      if (step.inputs.some(input => input.location === 'body')) {
+        const issues = runtimeVariantIssues(step.operation, step.session)
+        if (issues.length) throw new Error('Request body does not match the selected variant: ' + issues.join(' · '))
       }
       if (!retryOnly) step.attempts = []
       step.attempts ??= []
