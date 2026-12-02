@@ -32,6 +32,9 @@ export function findOperationPath(source, path, method) {
   while (parts) {
     const item = valueAtPath(source.document, parts)
     if (item && Object.hasOwn(item, method)) return [...parts, method]
+    const additional = method.toUpperCase()
+    if (item?.additionalOperations && Object.hasOwn(item.additionalOperations, additional))
+      return [...parts, 'additionalOperations', additional]
     const reference = item?.$ref
     if (typeof reference !== 'string' || !reference.startsWith('#') || seen.has(reference)) return null
     seen.add(reference)

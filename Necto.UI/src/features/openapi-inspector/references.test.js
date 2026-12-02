@@ -17,3 +17,8 @@ test('operation lookup follows path item references and stops at cycles', () => 
   assert.deepEqual(findOperationPath(source, '/a', 'get'), ['extra', 'b', 'get'])
   assert.equal(findOperationPath(source, '/cycle', 'get'), null)
 })
+
+test('operation path includes the additionalOperations map for extension methods', () => {
+  const document = { paths: { '/docs': { additionalOperations: { PROPFIND: { responses: {} } } } } }
+  assert.deepEqual(findOperationPath({ document }, '/docs', 'propfind'), ['paths', '/docs', 'additionalOperations', 'PROPFIND'])
+})

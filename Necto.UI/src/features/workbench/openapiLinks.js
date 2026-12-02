@@ -36,11 +36,14 @@ export function openApiMappingLinks(operations) {
         const reference = operationReference(link.operationRef, from)
         const matches = operations.filter(operation => {
           if (link.operationId) return operation.apiId === from.apiId && operation.id === link.operationId
-          if (!reference?.path || reference.path.length !== 3 || reference.path[0] !== 'paths') return false
+          if (!reference?.path || ![3, 4].includes(reference.path.length) || reference.path[0] !== 'paths') return false
           const sameDocument = reference.documentUrl
             ? reference.documentUrl === operation.documentUrl
             : reference.apiId === operation.apiId
-          return sameDocument && reference.path[1] === operation.path && reference.path[2] === operation.method.toLowerCase()
+          const matchesMethod = reference.path.length === 3
+            ? reference.path[2] === operation.method.toLowerCase()
+            : reference.path[2] === 'additionalOperations' && reference.path[3] === operation.method
+          return sameDocument && reference.path[1] === operation.path && matchesMethod
         })
         if (matches.length !== 1) continue
         const to = matches[0]

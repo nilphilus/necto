@@ -20,15 +20,17 @@ async function fetchJson(url, authentication, signal, apiDocument = false) {
 export function readOperations(spec, api = { id: 'local' }, resolve = value => resolveReference(spec, value)) {
   return Object.entries(spec.paths ?? {}).flatMap(([path, pathItem]) => {
     const item = resolve(pathItem)
-    return methods.filter(method => item?.[method]).map(method => {
-      const operation = item[method]
+    const declared = methods.filter(method => item?.[method]).map(method => [method.toUpperCase(), item[method]])
+    const additional = Object.entries(item?.additionalOperations ?? {}).filter(([method, operation]) =>
+      /^[!#$%&'*+.^_`|~0-9A-Z-]+$/.test(method) && !methods.includes(method.toLowerCase()) &&
+      operation && typeof operation === 'object' && !Array.isArray(operation))
+    return [...declared, ...additional].map(([verb, operation]) => {
       const parameters = new Map()
       for (const entry of [...(item.parameters ?? []), ...(operation.parameters ?? [])]) {
         const parameter = resolve(entry)
         if (parameter) parameters.set(`${parameter.in}:${parameter.name}`, parameter)
       }
 
-      const verb = method.toUpperCase()
       return {
         key: api.id === 'local' ? `${verb} ${path}` : JSON.stringify([api.id, verb, path]),
         apiId: api.id,

@@ -16,7 +16,7 @@ export function parseDocument(text, { onConversion } = {}) {
     )
   if (document.openapi.startsWith('3.2.'))
     document['x-necto-import-warning'] =
-      'OpenAPI 3.2: common HTTP operations are supported. Additional operations, QUERY serialization, media-type-level changes and itemSchema are not fully supported.'
+      'OpenAPI 3.2: common HTTP operations are supported. Additional operations follow browser method restrictions. QUERY serialization, media-type-level changes and itemSchema are partially supported.'
   return document
 }
 function convertSwagger(source) {
