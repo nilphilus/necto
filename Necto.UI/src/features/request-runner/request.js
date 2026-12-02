@@ -306,6 +306,11 @@ export function resolveRequestTarget(operation, configuration, draft) {
 
 export function buildRequest(operation, configuration, draft, values = new Map()) {
   const { url } = resolveRequestTarget(operation, configuration, draft)
+  if (values.size && (operation.requestServer || draft.serverIndex >= 0)) {
+    const defaultTarget = resolveRequestTarget({ ...operation, requestServer: undefined }, configuration, {})
+    if (url.origin !== defaultTarget.url.origin)
+      throw new Error('Active presets are scoped to the configured API origin. Disable them before sending to a different origin.')
+  }
   const headers = new Headers(draft.extraHeaders ?? {})
   for (const [name, value] of draft.extraQuery ?? []) url.searchParams.append(name, value)
   const parameters = supportedParameters(operation)
