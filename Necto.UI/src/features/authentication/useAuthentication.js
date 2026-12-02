@@ -17,7 +17,7 @@ export function useAuthentication() {
   }
   const apiRevision = id => revisions.get(id) ?? 0
   function onChange(listener) { listeners.add(listener); return () => listeners.delete(listener) }
-  const fingerprint = scheme => JSON.stringify([scheme?.type, scheme?.scheme?.toLowerCase(), scheme?.in, scheme?.name, scheme?.openIdConnectUrl, scheme?.flows?.authorizationCode?.authorizationUrl, scheme?.flows?.authorizationCode?.tokenUrl, scheme?.flows?.deviceAuthorization?.deviceAuthorizationUrl, scheme?.flows?.deviceAuthorization?.tokenUrl])
+  const fingerprint = scheme => JSON.stringify([scheme?.type, scheme?.scheme?.toLowerCase(), scheme?.in, scheme?.name, scheme?.openIdConnectUrl, scheme?.flows?.authorizationCode?.authorizationUrl, scheme?.flows?.authorizationCode?.tokenUrl, scheme?.flows?.deviceAuthorization?.deviceAuthorizationUrl, scheme?.flows?.deviceAuthorization?.tokenUrl, scheme?.flows?.clientCredentials?.tokenUrl])
   function register(input) {
     const previous = apis.get(input.id)
     const signature = JSON.stringify([input.configuration.openApiUrl, input.configuration.apiBaseUrl, input.configuration.overrideServer, input.configuration.workspaceId])

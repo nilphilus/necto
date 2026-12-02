@@ -2,7 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { API_ACCESS } from './authentication.js'
 import { startDeviceOAuth } from './deviceOAuth.js'
-import { startOAuth } from './oauth.js'
+import { startClientOAuth } from './clientOAuth.js'
+import { oauthUrl, startOAuth } from './oauth.js'
 const props = defineProps({ authentication: Object, apiId: String, retryDocumentation: Function })
 const emit = defineEmits(['close'])
 const dialog = ref(null),
@@ -40,6 +41,13 @@ const scheme = computed(() =>
           : { type: 'http', scheme: manualType.value }
 )
 const isOAuth = computed(() => ['oauth2', 'openIdConnect'].includes(scheme.value?.type))
+const clientSecret = ref('')
+const clientFlow = computed(() => scheme.value?.flows?.clientCredentials)
+const clientTokenUrl = computed(() => {
+  try { return oauthUrl(clientFlow.value?.tokenUrl, api.value?.configuration.openApiUrl).href }
+  catch { return '' }
+})
+watch([selectedApi, schemeName], () => { clientSecret.value = '' })
 const deviceFlow = computed(() => scheme.value?.flows?.deviceAuthorization)
 const hasInteractiveFlow = computed(() => scheme.value?.type === 'openIdConnect' || scheme.value?.flows?.authorizationCode)
 const isCookie = computed(
@@ -142,7 +150,8 @@ async function retryMetadata() {
     pending.value = false
   }
 }
-async function signIn(device = false) {
+async function signIn(mode = 'interactive') {
+  if (pending.value) return
   error.value = ''
   try {
     if (!origins.value.length) throw new Error('Choose at least one API origin.')
@@ -154,7 +163,11 @@ async function signIn(device = false) {
       scopes: scopes.value.split(/\s+/).filter(Boolean),
       redirectUri,
     }
-    oauth = device ? startDeviceOAuth({
+    if (mode === 'client') {
+      const secret = clientSecret.value
+      clientSecret.value = ''
+      oauth = startClientOAuth({ ...settings, flow: clientFlow.value, secret })
+    } else oauth = mode === 'device' ? startDeviceOAuth({
       ...settings, flow: deviceFlow.value, onChallenge: challenge => { deviceChallenge.value = challenge },
     }) : startOAuth(settings)
     const result = await oauth.promise
@@ -279,7 +292,7 @@ onBeforeUnmount(() => {
             placeholder="Paste the value; Bearer prefix is optional"
         /></label>
         <template v-if="isOAuth"
-          ><label>Public client ID <input v-model="clientId" autocomplete="off" /></label
+          ><label>Client ID <input v-model="clientId" autocomplete="off" /></label
           ><label
             >Scopes (space separated) <input v-model="scopes" placeholder="openid profile api.read"
           /></label>
@@ -291,7 +304,14 @@ onBeforeUnmount(() => {
           ><button type="button" class="secondary" v-if="hasInteractiveFlow" @click="signIn()">
             Sign in with identity provider
           </button>
-          <button v-if="deviceFlow" type="button" class="secondary" @click="signIn(true)">Sign in with a device code</button></template
+          <button v-if="deviceFlow" type="button" class="secondary" @click="signIn('device')">Sign in with a device code</button>
+          <details v-if="clientTokenUrl">
+            <summary>Client credentials</summary>
+            <p class="muted">Token endpoint <code>{{ clientTokenUrl }}</code></p>
+            <label>Client secret <input v-model="clientSecret" type="password" autocomplete="off" /></label>
+            <button type="button" class="secondary" :disabled="!clientId.trim() || !clientSecret"
+              @click="signIn('client')">Request access token</button>
+          </details></template
         >
         <details class="credential-scope">
           <summary>
