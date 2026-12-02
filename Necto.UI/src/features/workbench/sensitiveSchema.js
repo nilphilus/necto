@@ -24,6 +24,7 @@ function hasSensitive(raw,resolve) {
     if(Array.isArray(value['x-necto-sensitive-properties'])&&value['x-necto-sensitive-properties'].length)return true
     if(value['x-necto-sensitive']===true)return true
     if(value.items)stack.push(value.items)
+    if(Array.isArray(value.prefixItems))stack.push(...value.prefixItems.slice(0,4001))
     for(const kind of ['allOf','oneOf','anyOf'])if(Array.isArray(value[kind]))stack.push(...value[kind].slice(0,4001))
     for(const property of Object.values(value.properties??{}))stack.push(property)
   }
@@ -38,8 +39,11 @@ export function redactSchema(value,raw,resolve=value=>value,mode='mask') {
     if(variants.some(schema=>schema['x-necto-sensitive']===true))return mode==='omit'?undefined:'[redacted]'
     if(!value||typeof value!=='object')return value
     if(Array.isArray(value)) {
-      const items={allOf:variants.flatMap(schema=>schema.items?[schema.items]:[])}
-      return value.map(item=>visit(item,items,depth+1))
+      return value.map((item, index) => {
+        const items = variants.map(schema => Array.isArray(schema.prefixItems) && index < schema.prefixItems.length
+          ? schema.prefixItems[index] : schema.items)
+        return visit(item, { allOf: items }, depth + 1)
+      })
     }
     const hidden=new Set(variants.flatMap(schema=>Array.isArray(schema['x-necto-sensitive-properties'])?schema['x-necto-sensitive-properties']:[])),entries=[]
     for(const [key,item] of Object.entries(value)) {
