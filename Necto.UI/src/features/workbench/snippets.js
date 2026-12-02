@@ -10,7 +10,7 @@ export function requestSnippet(
   const headers = [...options.headers]
   const body = options.body
   if (language === 'curl') {
-    const parts = ['curl --request ' + options.method + ' ' + shell(url.href)]
+    const parts = ['curl --request ' + shell(options.method) + ' ' + shell(url.href)]
     if (options.credentials === 'include')
       parts.push('--cookie ' + shell('[browser session cookies]'))
     for (const [name, value] of headers)
