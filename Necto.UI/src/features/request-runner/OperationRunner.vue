@@ -317,9 +317,9 @@ function sendShortcut(event) {
             <span v-else class="preset-stamp" :id="`${parameterIdPrefix}-${index}-preset`">Preset</span>
           </div>
           <template v-else>
-            <textarea v-if="jsonParameterContent(parameter)" :id="`${parameterIdPrefix}-${index}`"
+            <textarea v-if="jsonParameterContent(parameter) || parameter.in === 'querystring'" :id="`${parameterIdPrefix}-${index}`"
               v-model="session.fields[fieldKey(parameter)]" rows="3" spellcheck="false"
-              placeholder="JSON" :required="parameter.required || parameter.in === 'path'" />
+              :placeholder="parameter.content?.['text/plain'] ? 'name=value&other=value' : 'JSON'" :required="parameter.required || parameter.in === 'path'" />
             <ParameterInput v-else
               :key="parameterSession"
               :id="`${parameterIdPrefix}-${index}`"
