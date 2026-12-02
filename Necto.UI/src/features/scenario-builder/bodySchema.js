@@ -124,7 +124,17 @@ export function inferVariant(operation,raw,value,stored) {
  const schema=operation.resolve(raw)??{},variants=schema.oneOf??schema.anyOf??[]
  if(!value||typeof value!=='object')return Number.isInteger(stored)&&stored>=0&&stored<variants.length?stored:0
  const tag=schema.discriminator?.propertyName,mapping=schema.discriminator?.mapping??{}
- if(tag&&Object.hasOwn(value,tag)){const index=variants.findIndex(variant=>variant.$ref===mapping[value[tag]]||operation.resolve(variant)?.properties?.[tag]?.const===value[tag]||operation.resolve(variant)?.properties?.[tag]?.enum?.includes(value[tag]));if(index>=0)return index}
+ if (tag && Object.hasOwn(value, tag)) {
+  const token = value[tag]
+  const mapped = Object.hasOwn(mapping, token) ? mapping[token] : undefined
+  const index = variants.findIndex(variant => {
+   const discriminator = operation.resolve(operation.resolve(variant)?.properties?.[tag])
+   if (mapped !== undefined) return variant?.$ref === mapped
+   return variant?.$ref?.split('/').at(-1) === token ||
+     discriminator?.const === token || discriminator?.enum?.includes(token)
+  })
+  if (index >= 0) return index
+ }
  const scores=variants.map(variant=>Object.keys(schemaView(operation,variant).properties??{}).filter(key=>Object.hasOwn(value,key)).length),best=Math.max(0,...scores)
  return best&&scores.filter(score=>score===best).length===1?scores.indexOf(best):Number.isInteger(stored)&&stored>=0&&stored<variants.length?stored:0
 }
