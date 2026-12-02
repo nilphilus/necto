@@ -8,7 +8,7 @@ import { jsonBodyIssue } from './bodyHelp.js'
 export const formatJson = value => JSON.stringify(value, null, 2)
 export const fieldKey = parameter => `${parameter.in}:${parameter.name}`
 export const supportedParameters = operation => operation.parameters.filter(
-  parameter => ['path', 'query', 'header'].includes(parameter.in),
+  parameter => ['path', 'query', 'header', 'querystring'].includes(parameter.in),
 )
 
 export function contextKey(parameter) {
@@ -195,6 +195,24 @@ export function jsonParameterContent(parameter) {
   return entries.length === 1 && isJson(entries[0][0]) ? entries[0][1] : undefined
 }
 
+function serializeQuerystring(operation, parameter, input) {
+  const [mediaType, media] = Object.entries(parameter.content ?? {})[0] ?? []
+  if (mediaType === 'text/plain') return String(input).replace(/^\?/, '')
+  if (mediaType !== 'application/x-www-form-urlencoded')
+    throw new Error(`${parameter.name}: unsupported query string media type.`)
+  let value
+  try { value = typeof input === 'string' ? JSON.parse(input) : input }
+  catch { throw new Error(`${parameter.name} must be a JSON object.`) }
+  if (!value || Array.isArray(value) || typeof value !== 'object')
+    throw new Error(`${parameter.name} must be a JSON object.`)
+  const formFields = Object.entries(value).map(([name, value]) => ({
+    name, enabled: true, kind: 'text', multiple: Array.isArray(value),
+    value: typeof value === 'string' ? value : JSON.stringify(value),
+  }))
+  const formOperation = { ...operation, requestBody: { content: { [mediaType]: media } } }
+  return String(buildNonJsonBody(formOperation, { formFields }, mediaType))
+}
+
 function parameterValue(operation, parameter, input) {
   if (jsonParameterContent(parameter)) {
     try { return JSON.stringify(typeof input === 'string' ? JSON.parse(input) : input) }
@@ -293,11 +311,16 @@ export function buildRequest(operation, configuration, draft, values = new Map()
   const declared = new Set(parameters.map(contextKey))
   const pathParameters = new Map()
   let path = operation.path
+  let querystring
   for (const parameter of parameters) {
     const key = contextKey(parameter)
     const input = values.has(key) ? values.get(key) : draft.fields[fieldKey(parameter)]
     if (input === undefined || input === '') {
       if (parameter.required || parameter.in === 'path') throw new Error(`${parameter.name} is required.`)
+      continue
+    }
+    if (parameter.in === 'querystring') {
+      querystring = serializeQuerystring(operation, parameter, input)
       continue
     }
     const value = parameterValue(operation, parameter, input)
@@ -310,6 +333,7 @@ export function buildRequest(operation, configuration, draft, values = new Map()
   }
   if (/\{[^}]+\}/.test(path)) throw new Error('A path parameter is missing.')
   url.pathname = url.pathname.replace(/\/$/, '') + path
+  if (querystring !== undefined) url.search = querystring.replaceAll('#', '%23')
 
   if (['CONNECT', 'TRACE', 'TRACK'].includes(operation.method.toUpperCase())) throw new Error('This HTTP method is blocked by browsers. Export a code snippet to use a compatible client.')
   const options = { method: operation.method, headers }
