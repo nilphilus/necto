@@ -1,6 +1,6 @@
 import { xmlTemplate } from './xmlTemplate.js'
 import { composedChoices } from '../workbench/schema.js'
-import { bodyPolicy, hasSensitivePolicy } from '../workbench/sensitiveSchema.js'
+import { bodyPolicy } from '../workbench/sensitiveSchema.js'
 import { sensitiveTransport } from '../workbench/privacy.js'
 import { schemaTemplate, formatTemplate, TemplateLimitError, TEMPLATE_CHARACTER_LIMIT, TEMPLATE_NOTICE } from './schemaTemplate.js'
 import { bodyContent, buildNonJsonBody, isJson, positionalMultipart } from '../workbench/body.js'
@@ -331,14 +331,12 @@ export function buildRequest(operation, configuration, draft, values = new Map()
     }
     if (parameter.in === 'querystring') {
       querystring = serializeQuerystring(operation, parameter, input)
-      sensitiveQuerystring = sensitiveTransport(operation, parameter.in, parameter.name) ||
-        Object.values(parameter.content ?? {}).some(media => hasSensitivePolicy({ schema: media.schema, resolve: operation.resolve }))
+      sensitiveQuerystring = sensitiveTransport(operation, parameter.in, parameter.name)
       continue
     }
     const value = parameterValue(operation, parameter, input)
     const serialization = jsonParameterContent(parameter) ? { name: parameter.name, in: parameter.in } : parameter
-    const sensitive = sensitiveTransport(operation, parameter.in, parameter.name) ||
-      Object.values(parameter.content ?? {}).some(media => hasSensitivePolicy({ schema: media.schema, resolve: operation.resolve }))
+    const sensitive = sensitiveTransport(operation, parameter.in, parameter.name)
     if (parameter.in === 'query' && sensitive) {
       const query = { searchParams: new URLSearchParams() }
       serializeParameter(serialization, value, query, path)
@@ -381,7 +379,7 @@ export function buildRequest(operation, configuration, draft, values = new Map()
   }
   if (options.body instanceof FormData) headers.delete('Content-Type')
   return { url, options, pathParameters, redactedPath: basePath + redactedPath,
-    sensitiveHeaders: [...headers.keys()].filter(name => sensitiveTransport(operation, 'header', name) || parameters.some(parameter => parameter.in === 'header' && parameter.name.toLowerCase() === name && Object.values(parameter.content ?? {}).some(media => hasSensitivePolicy({ schema: media.schema, resolve: operation.resolve })))),
+    sensitiveHeaders: [...headers.keys()].filter(name => sensitiveTransport(operation, 'header', name)),
     sensitiveQuery: [...url.searchParams.keys()].filter(name => sensitiveQuerystring || sensitiveQuery.has(name) || sensitiveTransport(operation, 'query', name)),
     bodyPolicy: bodyPolicy(operation, draft) }
 }

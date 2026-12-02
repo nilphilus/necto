@@ -42,8 +42,16 @@ function redactDocument(value) {
   return result
 }
 export function sensitiveTransport(operation,location,name) {
- const normalized=location==='header'?String(name).trim().toLowerCase():name
- return sensitiveName(name)||Object.values(operation.securitySchemes??{}).some(scheme=>scheme?.type==='apiKey'&&scheme.in===location&&(location==='header'?String(scheme.name).trim().toLowerCase():scheme.name)===normalized)||operation.parameters?.some(parameter=>parameter.in===location&&(location==='header'?parameter.name?.toLowerCase():parameter.name)===normalized&&(parameter['x-necto-sensitive']===true||operation.resolve?.(parameter.schema)?.['x-necto-sensitive']===true))
+ const normalize = value => location === 'header' ? String(value).trim().toLowerCase() : value
+ const normalized = normalize(name)
+ const resolve = operation.resolve
+ return sensitiveName(name) ||
+   Object.values(operation.securitySchemes ?? {}).some(scheme =>
+     scheme?.type === 'apiKey' && scheme.in === location && normalize(scheme.name) === normalized) ||
+   operation.parameters?.some(parameter => parameter.in === location && normalize(parameter.name) === normalized &&
+     (parameter['x-necto-sensitive'] === true ||
+      [parameter.schema, ...Object.values(parameter.content ?? {}).map(media => media?.schema)]
+        .some(schema => hasSensitivePolicy({ schema, resolve }))))
 }
 
 export function safeRequest(request, includeCredentials = false) {
