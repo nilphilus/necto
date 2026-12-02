@@ -368,14 +368,3 @@ the intended origins. Necto retries protected metadata and applies authenticatio
 to normal, related and scenario requests. Credentials are memory-only and traces
 redact managed secrets. See the [authentication guide](https://github.com/nilphilus/necto/blob/main/docs/authentication/README.md)
 for protected-document hosting, security requirements, PKCE and session behavior.
-
-### Capture test webhooks
-
-A host can opt into a temporary JSON webhook receiver with
-`app.MapNectoWebhookCapture("NectoTesters")` and an authorization policy named
-`NectoTesters`. Open **OpenAPI Inspector → Webhooks → Capture a test webhook**.
-The control panel uses the host's same-origin browser session. The generated
-receiver URL is a private capability for the test sender. Share it only with
-the sender and avoid production payloads. Captures expire after ten minutes
-and retain up to eight 64 KiB JSON events in process memory. Multi-instance
-deployments need to route the test sender and inspector to the same instance.

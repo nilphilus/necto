@@ -54,7 +54,7 @@ public sealed record NectoGeneratedMetadata(string ConfigurationKey)
             .Where(route => route.RoutePattern.Parameters.Count == 0 && route.RoutePattern.RawText is not null)
             .Select(route => (Key: route.Metadata.GetMetadata<NectoGeneratedMetadata>()?.ConfigurationKey,
                 Path: "/" + route.RoutePattern.RawText!.TrimStart('/')))
-            .Where(route => route.Key is "entityCatalogUrl" or "operationRolesUrl" or "webhookCaptureUrl");
+            .Where(route => route.Key is "entityCatalogUrl" or "operationRolesUrl");
         return routes.GroupBy(route => route.Key!).Where(group => group.Select(route => route.Path).Distinct().Count() == 1)
             .ToDictionary(group => group.Key, group => pathBase.Add(new PathString(group.First().Path)).ToUriComponent());
     }
