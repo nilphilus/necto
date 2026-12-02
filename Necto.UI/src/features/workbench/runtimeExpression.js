@@ -1,3 +1,4 @@
+import { linkResponseBody, isRedactedResponseValue } from './sensitiveSchema.js'
 import { atPointer } from './assertions.js'
 import { sensitiveTransport } from './privacy.js'
 
@@ -12,7 +13,7 @@ function expressionValue(operation, result, expression) {
   if (expression === '$statusCode') return result.status
   const body = /^\$(request|response)\.body#(.*)$/.exec(expression)
   if (body) {
-    const value = body[1] === 'response' ? result.json : JSON.parse(request?.options.body)
+    const value = body[1] === 'response' ? linkResponseBody(operation, result) : JSON.parse(request?.options.body)
     return atPointer(value, decodeURIComponent(body[2]))
   }
   const input = /^\$(request|response)\.(path|query|header)\.(.+)$/.exec(expression)
@@ -32,7 +33,7 @@ export function interpolateRuntimeExpression(operation, result, expression) {
     let unresolved = false
     const address = expression.replace(/\{([^{}]+)\}/g, (_, token) => {
       const value = expressionValue(operation, result, token)
-      if (!['string', 'number', 'boolean'].includes(typeof value) || String(value).includes('[redacted]')) {
+      if (!['string', 'number', 'boolean'].includes(typeof value) || isRedactedResponseValue(value)) {
         unresolved = true
         return ''
       }
