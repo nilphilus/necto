@@ -115,6 +115,9 @@ async function copy() {
     error.value = 'Clipboard unavailable. Select and copy the code below.'
   }
 }
+function serverLabel(server) {
+  return [server.name, server.description || server.url].filter(Boolean).join(' · ')
+}
 function selectServer(event) {
   props.session.serverIndex = Number(event.target.value)
   props.session.serverValues = Object.fromEntries(
@@ -251,7 +254,7 @@ function resetServer() {
             :key="index"
             :value="index"
           >
-            {{ server.description || server.url }}
+            {{ serverLabel(server) }}
           </option>
         </select></label
       >
