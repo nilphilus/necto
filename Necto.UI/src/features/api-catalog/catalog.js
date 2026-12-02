@@ -1,3 +1,4 @@
+import { loadedOpenApiResolvers } from '../workbench/loadedOpenApiReferences.js'
 import { importedWorkspaceId } from '../workbench/workspaceIdentity.js'
 import { computed, onMounted, onScopeDispose, ref } from 'vue'
 import { resolveReference } from '../workbench/openapiReference.js'
@@ -16,8 +17,7 @@ async function fetchJson(url, authentication, signal, apiDocument = false) {
   return data
 }
 
-export function readOperations(spec, api = { id: 'local' }) {
-  const resolve = value => resolveReference(spec, value)
+export function readOperations(spec, api = { id: 'local' }, resolve = value => resolveReference(spec, value)) {
   return Object.entries(spec.paths ?? {}).flatMap(([path, pathItem]) => {
     const item = resolve(pathItem)
     return methods.filter(method => item?.[method]).map(method => {
@@ -97,10 +97,15 @@ export function useCatalog(authentication) {
   }
   const documentSource = ref({ kind: 'server', name: 'Server document' })
   const externalApis = useExternalApis(configuration, authentication)
-  const operations = computed(() => spec.value ? [
-    ...readOperations(spec.value, { id: 'local', documentUrl: configuration.value?.openApiUrl }),
-    ...externalApis.contexts.value.flatMap(api => readOperations(api.document, api)),
-  ] : [])
+  const operations = computed(() => {
+    if (!spec.value) return []
+    const local = { id: 'local', document: spec.value, documentUrl: configuration.value?.openApiUrl }
+    const apis = [local, ...externalApis.contexts.value]
+    const resolve = loadedOpenApiResolvers(apis.map(api => ({
+      document: api.document, url: api.documentUrl ?? api.configuration?.openApiUrl,
+    })))
+    return apis.flatMap((api, index) => readOperations(api.document, api, resolve[index]))
+  })
   const groups = computed(() => {
     const metadata = new Map((spec.value?.tags ?? []).map(tag => [tag.name, tag]))
     for (const api of externalApis.contexts.value)
