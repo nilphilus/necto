@@ -87,7 +87,7 @@ export function authorizeRequest(request, operation, api, now = Date.now()) {
         applyScheme(plan, name, scheme, credential, scopes, now)
       }
       return { ...request, url: plan.url, options: { ...request.options, headers: plan.headers, credentials: plan.cookies ? 'include' : 'omit', redirect: 'error' },
-        sensitiveHeaders: [...plan.secretHeaders], sensitiveQuery: [...plan.secretQuery] }
+        sensitiveHeaders: [...(request.sensitiveHeaders ?? []), ...plan.secretHeaders], sensitiveQuery: [...(request.sensitiveQuery ?? []), ...plan.secretQuery] }
     } catch (error) { errors.push(error.message) }
   }
   if (!candidates.length || candidates.some(entry => entry && !Object.keys(entry).length)) {
@@ -102,6 +102,7 @@ export function authorizeRequest(request, operation, api, now = Date.now()) {
 export function redactedRequest(request) {
   const headers = new Headers(request.options.headers)
   const url = new URL(request.url)
+  if (request.redactedPath !== undefined) url.pathname = request.redactedPath
   for (const key of new Set(['authorization', 'proxy-authorization', 'cookie', ...(request.sensitiveHeaders ?? [])])) if (headers.has(key)) headers.set(key, '[redacted]')
   for (const key of request.sensitiveQuery ?? []) if (url.searchParams.has(key)) url.searchParams.set(key, '[redacted]')
   return { ...request, url, options: { ...request.options, headers } }
