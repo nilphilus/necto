@@ -1,14 +1,14 @@
 <script setup>
 import { computed, useId, watch } from 'vue'
 import ExpandedBodyEditor from './ExpandedBodyEditor.vue'
-import { bodyContent, formFields, isJson, multipartHeaders } from './body.js'
+import { bodyContent, formFields, isJson, multipartHeaders, positionalMultipart } from './body.js'
 import { schemaIssues } from './schema.js'
 import { initialPayload } from '../request-runner/request.js'
 import { schemaTemplate, formatTemplate, TemplateLimitError, TEMPLATE_NOTICE } from '../request-runner/schemaTemplate.js'
 const props = defineProps({ operation: Object, session: Object })
 const bodyId = useId()
 const media = computed(() => bodyContent(props.operation, props.session))
-const forms = computed(() =>
+const forms = computed(() => !positionalMultipart(props.operation, media.value?.[0]) &&
   ['multipart/form-data', 'application/x-www-form-urlencoded'].includes(
     media.value?.[0]
   )

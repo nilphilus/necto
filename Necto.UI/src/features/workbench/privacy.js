@@ -55,7 +55,7 @@ export function safeRequest(request, includeCredentials = false) {
   for (const key of new Set(copy.url.searchParams.keys()))
     if (sensitiveName(key)) copy.url.searchParams.set(key, '[redacted]')
   let body = copy.options.body
-  if (body instanceof Blob && body.type.startsWith('multipart/form-data; boundary=necto-')) {
+  if (body instanceof Blob && /^multipart\/[^;]+; boundary=necto-/.test(body.type)) {
     body = undefined
     headers.delete('Content-Type')
   }
