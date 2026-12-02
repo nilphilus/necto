@@ -58,7 +58,7 @@ export function requestSnippet(
         : JSON.stringify(
             body instanceof URLSearchParams ? body.toString() : body
           )
-    return `${prelude}const response = await fetch(${JSON.stringify(url.href)}, {\n  method: ${JSON.stringify(options.method)},\n  headers: ${JSON.stringify(Object.fromEntries(headers), null, 2)},${options.credentials ? '\n  credentials: ' + JSON.stringify(options.credentials) + ',' : ''}${body !== undefined ? '\n  body: ' + value + ',' : ''}\n});\nconsole.log(response.status, await response.text());`
+    return `${prelude}const response = await fetch(${JSON.stringify(url.href)}, {\n  method: ${JSON.stringify(options.method)},\n  redirect: 'error',\n  headers: ${JSON.stringify(Object.fromEntries(headers), null, 2)},${options.credentials ? '\n  credentials: ' + JSON.stringify(options.credentials) + ',' : ''}${body !== undefined ? '\n  body: ' + value + ',' : ''}\n});\nconsole.log(response.status, await response.text());`
   }
   const cs = (value) => '@"' + String(value).replaceAll('"', '""') + '"'
   const lines = [
@@ -66,7 +66,7 @@ export function requestSnippet(
     'using System.IO;',
     'using System.Net.Http;',
     'using System.Text;',
-    'using var client = new HttpClient();',
+    'using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });',
     `using var request = new HttpRequestMessage(new HttpMethod(${cs(options.method)}), ${cs(url.href)});`
   ]
   if (options.credentials === 'include')
