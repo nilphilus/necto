@@ -17,7 +17,7 @@ export function mediaExamples(content = {}, resolve = value => value, mediaType 
       available = true
     }
     return [{ id: name, name: example.summary || name, description: example.description,
-      value, available,
+      value, available, externalValue: example.externalValue,
       reason: example.externalValue ? 'External example files are not fetched.' : 'Example value is unavailable.' }]
 
   })
