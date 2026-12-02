@@ -141,6 +141,7 @@ const openApiInspector = ref(null)
 function inspectOpenApi(operation, trigger, fragment) {
   const local = {
     document: spec.value,
+    webhookCaptureUrl: configuration.value?.webhookCaptureUrl,
     sourceText: documentSource.value.sourceText,
     convertedFrom: documentSource.value.convertedFrom,
     url: configuration.value?.openApiUrl,

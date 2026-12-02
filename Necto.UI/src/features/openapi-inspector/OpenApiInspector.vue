@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { pageRange, TEXT_PAGE_SIZE } from '../request-runner/preview.js'
+import WebhookCapture from './WebhookCapture.vue'
 import InspectorNode from './InspectorNode.vue'
 import { requestSchemaPath } from './requestSchemaPath.js'
 import { findOperationPath, referenceTarget } from './references.js'
@@ -252,6 +253,8 @@ defineExpose({ open })
           <option v-if="hasCallbacks" value="callbacks">Operation callbacks</option>
           <option v-if="hasWebhooks" value="webhooks">Webhooks</option>
         </select>
+        <WebhookCapture v-if="scope === 'webhooks' && context.webhookCaptureUrl"
+          :endpoint="context.webhookCaptureUrl" :document="context.document" />
         <form class="inspector-search" @submit.prevent="nextMatch(1)">
           <input v-model="query" type="search" aria-label="Search OpenAPI" placeholder="Find keys or values"
             :maxlength="MAX_QUERY_LENGTH" @keydown.shift.enter.prevent="nextMatch(-1)">
