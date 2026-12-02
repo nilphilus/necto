@@ -1,6 +1,10 @@
 import { readBoundedText } from './response.js'
 import { parse } from 'yaml'
 export const DOCUMENT_LIMIT = 5 * 1024 * 1024
+export async function readMetadataText(response, signal) {
+  const { text } = await readBoundedText(response, { signal, responseLimitBytes: DOCUMENT_LIMIT })
+  return text
+}
 export function parseDocument(text, { onConversion } = {}) {
   if (text.length > DOCUMENT_LIMIT)
     throw new Error('API document exceeds 5 MB.')
@@ -134,11 +138,15 @@ function convertSwagger(source) {
 export async function readDocumentSource(text, url, fetcher) {
   let convertedFrom
   const parsed = parseDocument(text, { onConversion: version => { convertedFrom = version } })
-  const document = await bundleReferences(parsed, url, fetcher, { sameOriginOnly: true })
+  const document = await bundleReferences(parsed, url, fetcher, {
+    sameOriginOnly: true,
+    signal: AbortSignal.timeout(15000),
+    byteBudget: 16 * 1024 * 1024 - new TextEncoder().encode(text).length,
+  })
   return { document, sourceText: text, convertedFrom }
 }
 
-export async function bundleReferences(document, baseUrl, fetcher = fetch, { sameOriginOnly = false } = {}) {
+export async function bundleReferences(document, baseUrl, fetcher = fetch, { sameOriginOnly = false, signal: importSignal, byteBudget = Infinity } = {}) {
   const documents = new Map([[baseUrl, document]]),
     pending = [document],
     references = Object.create(null)
@@ -182,7 +190,9 @@ export async function bundleReferences(document, baseUrl, fetcher = fetch, { sam
           if (!documents.has(target)) {
             if (documents.size >= 32)
               throw new Error('External reference limit: 32 documents.')
-            const signal = AbortSignal.timeout(15000)
+            if (byteBudget <= 0) throw new Error('OpenAPI metadata exceeds the total 16 MiB budget.')
+            const signal = importSignal ?? AbortSignal.timeout(15000)
+            signal.throwIfAborted()
             const response = await fetcher(target, {
               signal,
               credentials: 'omit',
@@ -194,7 +204,8 @@ export async function bundleReferences(document, baseUrl, fetcher = fetch, { sam
             })
             if (!response.ok)
               throw new Error(`External reference HTTP ${response.status}`)
-            const { text } = await readBoundedText(response, { signal, responseLimitBytes: DOCUMENT_LIMIT })
+            const { text, bytes } = await readBoundedText(response, { signal, responseLimitBytes: Math.min(DOCUMENT_LIMIT, byteBudget) })
+            byteBudget -= bytes
             const child = parse(text, { maxAliasCount: 100, uniqueKeys: true })
             documents.set(target, child)
             pending.push(child)

@@ -2,17 +2,19 @@ import { loadedOpenApiResolvers } from '../workbench/loadedOpenApiReferences.js'
 import { importedWorkspaceId } from '../workbench/workspaceIdentity.js'
 import { computed, onMounted, onScopeDispose, ref } from 'vue'
 import { resolveReference } from '../workbench/openapiReference.js'
-import { readDocumentSource } from '../workbench/document.js'
+import { readDocumentSource, readMetadataText } from '../workbench/document.js'
 import { useExternalApis } from '../external-apis/connections.js'
 
 const methods = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options', 'trace', 'query']
 
 async function fetchJson(url, authentication, signal, apiDocument = false) {
+  const timeout = AbortSignal.timeout(15000)
+  signal = signal ? AbortSignal.any([signal, timeout]) : timeout
   const accept = apiDocument ? 'application/json, application/yaml, text/yaml' : 'application/json'
   const response = await (authentication?.metadataFetch(url, 'local', { signal, headers: { Accept: accept } }) ?? fetch(url, { signal, headers: { Accept: accept } }))
   if (!response.ok) throw new Error(`HTTP ${response.status}${response.status === 401 ? ' — sign in using Authorize, then retry.' : response.status === 403 ? ' — access denied for this account.' : ''}`)
   if (response.redirected || !/json|yaml|text\/plain/i.test(response.headers.get('content-type') ?? '')) throw new Error('The documentation endpoint returned a login page. Use Authorize or sign into the product, then retry.')
-  const data = apiDocument ? await readDocumentSource(await response.text(), new URL(url, document.baseURI).href, (url, options) => fetch(url, { ...options, signal: signal && options.signal ? AbortSignal.any([signal, options.signal]) : signal ?? options.signal })) : await response.json()
+  const data = apiDocument ? await readDocumentSource(await readMetadataText(response, signal), new URL(url, document.baseURI).href, (url, options) => fetch(url, { ...options, signal: signal && options.signal ? AbortSignal.any([signal, options.signal]) : signal ?? options.signal })) : JSON.parse(await readMetadataText(response, signal))
   signal?.throwIfAborted()
   return data
 }
