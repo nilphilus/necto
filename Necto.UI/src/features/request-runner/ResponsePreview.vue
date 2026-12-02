@@ -1,4 +1,5 @@
 <script setup>
+import { responseHeaderIssues } from './responseHeaderHints.js'
 import { schemaIssues } from '../workbench/schema.js'
 import { responseCallbacks } from './responseCallbacks.js'
 import { expansionPlan } from './expansion.js'
@@ -31,21 +32,30 @@ const props = defineProps({
 const emit = defineEmits(['select-object'])
 const callbacks = computed(() => responseCallbacks(props.operation, props.result))
 const contractHintsOpen = ref(false)
+const responseContract = computed(() => {
+  const operation = props.operation
+  const result = props.result
+  if (!operation || result.incomplete) return undefined
+  const status = String(result.status)
+  return operation.resolve(operation.responses?.[status] ??
+    operation.responses?.[status[0] + 'XX'] ?? operation.responses?.default)
+})
 const responseSchema = computed(() => {
   const operation = props.operation
   const result = props.result
-  if (!operation || result.incomplete || result.json === undefined) return undefined
-  const status = String(result.status)
-  const response = operation.resolve(operation.responses?.[status] ??
-    operation.responses?.[status[0] + 'XX'] ?? operation.responses?.default)
+  const response = responseContract.value
+  if (!response || result.json === undefined) return undefined
   const type = result.contentType?.split(';')[0].trim().toLowerCase()
   const media = operation.resolve(response?.content?.[type] ??
     response?.content?.[type?.split('/')[0] + '/*'] ?? response?.content?.['*/*'])
   return result.stream ? media?.itemSchema : media?.schema
 })
-const contractHints = computed(() => contractHintsOpen.value && responseSchema.value !== undefined
-  ? schemaIssues(props.result.json, responseSchema.value, props.operation.resolve)
-  : [])
+const contractHints = computed(() => {
+  if (!contractHintsOpen.value) return []
+  const resolve = props.operation.resolve
+  const body = responseSchema.value === undefined ? [] : schemaIssues(props.result.json, responseSchema.value, resolve)
+  return [...responseHeaderIssues(responseContract.value, props.result.headers, resolve), ...body]
+})
 watch(() => props.result, () => { contractHintsOpen.value = false })
 const responseTarget = computed(() => {
   try {
@@ -400,7 +410,7 @@ function closeDetails(event) {
               <dd>{{ value }}</dd></template
             >
           </dl>
-          <details v-if="responseSchema !== undefined" :open="contractHintsOpen"
+          <details v-if="responseSchema !== undefined || responseContract?.headers" :open="contractHintsOpen"
             @toggle="contractHintsOpen = $event.currentTarget.open">
             <summary>{{ result.stream ? 'Event schema hints' : 'Response schema hints' }}</summary>
             <template v-if="contractHintsOpen">
