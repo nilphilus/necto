@@ -1,3 +1,4 @@
+import { interpolateRuntimeExpression } from '../workbench/runtimeExpression.js'
 import { sensitiveTransport } from '../workbench/privacy.js'
 import { mappingExplanation } from './mappingExplanation.js'
 import { openApiMappingLinks } from '../workbench/openapiLinks.js'
@@ -86,16 +87,16 @@ export function indexValueSources(links) {
     const entries = index.get(key) ?? new Map()
     const parts = [...sourcePath(link.source)]
     if (link.source.property != null) parts.push(link.source.property)
-    const selector = link.source.header || link.source.requestParameter || link.source.requestBodyPath ? undefined : sourcePath(link.source)
+    const selector = link.source.runtime || link.source.header || link.source.requestParameter || link.source.requestBodyPath ? undefined : sourcePath(link.source)
     const path = parts.reduce((text, part) => text + (part === null ? '[*]' :
       typeof part === 'number' ? `[${part}]` :
       /^[a-zA-Z_$][\w$]*$/.test(part) ? '.' + part : `[${JSON.stringify(part)}]`), '$')
-    const id = JSON.stringify([link.from.key, link.location, link.name, link.objectPath, path, link.source.responseStatus, link.source.header, link.source.requestParameter, link.source.requestBodyPath])
-    const expression = link.source.header ? '$response.header.' + link.source.header
+    const id = JSON.stringify([link.from.key, link.location, link.name, link.objectPath, path, link.source.responseStatus, link.source.header, link.source.requestParameter, link.source.requestBodyPath, link.source.runtime])
+    const expression = link.source.runtime ?? (link.source.header ? '$response.header.' + link.source.header
       : link.source.requestParameter ? '$request.' + link.source.requestParameter.location + '.' + link.source.requestParameter.name
       : link.source.requestBodyPath ? '$request.body#' + (link.source.requestBodyPath.length
         ? '/' + link.source.requestBodyPath.map(part => part.replaceAll('~', '~0').replaceAll('/', '~1')).join('/')
-        : '') : undefined
+        : '') : undefined)
     if (!entries.has(id)) entries.set(id, {
       id, operation: link.from, name: link.name, objectPath: link.objectPath, path: expression ?? path, selector, status: link.source.responseStatus, origin: link.origin, match: link.match,
     })
@@ -160,6 +161,10 @@ export function useRelatedEndpoints(configuration, operations, externalContexts 
     if (status && status !== 'default' && !(status === String(result.status) || /^[1-5]XX$/i.test(status) && status[0] === String(result.status)[0])) return []
     if (link.navigationOnly) return [{}]
     if (Object.hasOwn(link, 'constant')) return link.location === 'body' || link.constant !== null ? [{value:link.constant}] : []
+    if (link.source.runtime) {
+      const value = interpolateRuntimeExpression(link.from, result, link.source.runtime)
+      return value === undefined ? [] : [{ value }]
+    }
     if (link.source.requestBodyPath) {
       const body = result.sentRequest?.options.body
       if (typeof body !== 'string') return []
@@ -245,7 +250,7 @@ export function useRelatedEndpoints(configuration, operations, externalContexts 
   }
 
   function selectablePaths(operation) {
-    return links.value.filter(link => !link.navigationOnly && !Object.hasOwn(link, 'constant') && !link.source.header && !link.source.requestParameter && !link.source.requestBodyPath && link.from.key === operation.key).map(link => sourcePath(link.source))
+    return links.value.filter(link => !link.navigationOnly && !Object.hasOwn(link, 'constant') && !link.source.runtime && !link.source.header && !link.source.requestParameter && !link.source.requestBodyPath && link.from.key === operation.key).map(link => sourcePath(link.source))
   }
 
   return { error, targetsFor, choicesFor, sourcesFor, selectablePaths, mappings: graphMappings, links, pending }

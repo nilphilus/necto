@@ -75,8 +75,12 @@ export function openApiMappingLinks(operations) {
             try { requestBodyPath = pointerPath(entry.value.slice('$request.body#'.length)) }
             catch { continue }
           }
+          const runtime = typeof entry.value === 'string' && (
+            entry.value.includes('{$') ||
+            ['$url', '$method', '$statusCode'].includes(entry.value)
+          ) ? (entry.value.startsWith('$') ? '{' + entry.value + '}' : entry.value) : undefined
           const constant = !expression && !(typeof entry.value === 'string' && (entry.value.startsWith('$') || entry.value.includes('{$')))
-          if (!expression && !header && !requestParameter && !requestBody && !constant) continue
+          if (!expression && !header && !requestParameter && !requestBody && !runtime && !constant) continue
           let path = []
           if (expression) try { path = pointerPath(entry.value.slice('$response.body#'.length)) } catch { continue }
           let location = entry.location,
@@ -108,6 +112,7 @@ export function openApiMappingLinks(operations) {
               ),
               property,
               responseStatus: status,
+              ...(runtime ? { runtime } : {}),
               ...(requestBody ? { requestBodyPath } : {}),
               ...(header ? { header } : {}),
               ...(requestParameter ? { requestParameter: { location: requestParameter[1], name: requestParameter[2] } } : {})
