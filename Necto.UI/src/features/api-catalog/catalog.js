@@ -12,7 +12,7 @@ async function fetchJson(url, authentication, signal, apiDocument = false) {
   const response = await (authentication?.metadataFetch(url, 'local', { signal, headers: { Accept: accept } }) ?? fetch(url, { signal, headers: { Accept: accept } }))
   if (!response.ok) throw new Error(`HTTP ${response.status}${response.status === 401 ? ' — sign in using Authorize, then retry.' : response.status === 403 ? ' — access denied for this account.' : ''}`)
   if (response.redirected || !/json|yaml|text\/plain/i.test(response.headers.get('content-type') ?? '')) throw new Error('The documentation endpoint returned a login page. Use Authorize or sign into the product, then retry.')
-  const data = apiDocument ? await readDocumentSource(await response.text(), new URL(url, document.baseURI).href, (url, options) => fetch(url, { ...options, signal })) : await response.json()
+  const data = apiDocument ? await readDocumentSource(await response.text(), new URL(url, document.baseURI).href, (url, options) => fetch(url, { ...options, signal: signal && options.signal ? AbortSignal.any([signal, options.signal]) : signal ?? options.signal })) : await response.json()
   signal?.throwIfAborted()
   return data
 }
@@ -219,7 +219,7 @@ export function useCatalog(authentication) {
     controller?.abort()
     controller = new AbortController()
     const signal = controller.signal
-    const { document, ...source } = await readDocumentSource(text, configuration.value.openApiUrl, (url, options) => fetch(url, { ...options, signal }))
+    const { document, ...source } = await readDocumentSource(text, configuration.value.openApiUrl, (url, options) => fetch(url, { ...options, signal: signal && options.signal ? AbortSignal.any([signal, options.signal]) : signal ?? options.signal }))
     if (version !== generation) return
     if (association === 'separate') configuration.value = { ...configuration.value, workspaceId, overrideServer: false, serverProfiles: {}, endpointMappingsUrl: undefined, entityCatalogUrl: undefined, operationRolesUrl: undefined }
     spec.value = document
