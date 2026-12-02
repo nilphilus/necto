@@ -40,7 +40,7 @@ const type = (schema) => {
         :key="name"
       >
         <h4>{{ name }}</h4>
-        <ContractMedia :content="media" :resolve="operation.resolve" request-example :can-apply="!!session && !session.pending" :media-type="name" :draft-body="session?.body" @use-example="emit('use-example', $event)" />
+        <ContractMedia :content="media" :resolve="operation.resolve" :document-url="operation.documentUrl" request-example :can-apply="!!session && !session.pending" :media-type="name" :draft-body="session?.body" @use-example="emit('use-example', $event)" />
       </section>
     </details>
     <details
@@ -51,7 +51,7 @@ const type = (schema) => {
       <summary>{{ status }} · {{ response.description || 'Response' }}</summary>
       <section v-for="(media, name) in response.content" :key="name">
         <h4>{{ name }}</h4>
-        <ContractMedia :content="media" :resolve="operation.resolve" :media-type="name" />
+        <ContractMedia :content="media" :resolve="operation.resolve" :document-url="operation.documentUrl" :media-type="name" />
       </section>
       <p v-if="!response.content">No response body declared.</p>
       <details v-if="response.headers">
