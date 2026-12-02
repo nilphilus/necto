@@ -12,7 +12,14 @@ function shapes(raw, resolve) {
   return result
 }
 export function sensitiveFields(raw,resolve=value=>value) {
-  return new Set(shapes(raw,resolve).flatMap(schema=>Array.isArray(schema['x-necto-sensitive-properties'])?schema['x-necto-sensitive-properties'].filter(value=>typeof value==='string'):[]))
+  const fields = new Set()
+  for (const schema of shapes(raw, resolve)) {
+    if (Array.isArray(schema['x-necto-sensitive-properties']))
+      for (const name of schema['x-necto-sensitive-properties']) if (typeof name === 'string') fields.add(name)
+    for (const [name, property] of Object.entries(schema.properties ?? {}))
+      if (schema['x-necto-sensitive'] === true || hasSensitive(property, resolve)) fields.add(name)
+  }
+  return fields
 }
 function hasSensitive(raw,resolve) {
   const stack=[raw],seen=new Set()
