@@ -74,6 +74,19 @@ export function redactResponse(operation,result) {
   return redactSchema(result?.json??result?.text,schema,resolve)
 }
 
+const linkResponses = new WeakMap()
+export function linkResponseBody(operation, result) {
+  if (result.json === undefined) return undefined
+  const cached = linkResponses.get(result)
+  if (cached?.operation === operation && cached.json === result.json) return cached.body
+  const body = redactResponse(operation, result)
+  linkResponses.set(result, { operation, json: result.json, body })
+  return body
+}
+
+export const isRedactedResponseValue = value => typeof value === 'string' &&
+  /^\[redacted(?::[^\]]*)?\]$/.test(value)
+
 export function hasSensitiveBody(operation,draft={}) { const policy=bodyPolicy(operation,draft); return hasSensitive(policy.schema,policy.resolve) }
 
 export const hasSensitivePolicy = policy => Boolean(policy?.schema && hasSensitive(policy.schema,policy.resolve??(value=>value)))

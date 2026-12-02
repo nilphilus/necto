@@ -1,3 +1,4 @@
+import { linkResponseBody, isRedactedResponseValue } from '../workbench/sensitiveSchema.js'
 import { interpolateRuntimeExpression } from '../workbench/runtimeExpression.js'
 import { sensitiveTransport } from '../workbench/privacy.js'
 import { mappingExplanation } from './mappingExplanation.js'
@@ -195,8 +196,9 @@ export function useRelatedEndpoints(configuration, operations, externalContexts 
       return value === undefined ? [] : [{ value }]
     }
     if (result.json === undefined) return []
-    return readResponseEntries(result.json, link.source, result.selectedPath, RELATED_VALUE_LIMIT)
-      .filter(entry => link.location === 'body' || entry.value !== null)
+    const body = link.origin === 'openapi' ? linkResponseBody(link.from, result) : result.json
+    return readResponseEntries(body, link.source, result.selectedPath, RELATED_VALUE_LIMIT)
+      .filter(entry => (link.location === 'body' || entry.value !== null) && !isRedactedResponseValue(entry.value))
   }
   function provenance(link, entry, result) {
     return { binding: entry.path ? { operationKey: link.from.key, path: entry.path } : undefined, sourceResult: result, origin: link.origin, linkName: link.linkName, evidence: link.evidence, match: link.match, description: link.description }
