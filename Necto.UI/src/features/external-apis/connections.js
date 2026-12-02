@@ -32,7 +32,7 @@ export async function loadConnection(entry, signal, authentication) {
     if (!response.ok) throw new Error(`HTTP ${response.status} loading ${url}`)
     if (!apiDocument) return response.json()
     if (typeof response.text !== 'function') return { document: await response.json() }
-    return readDocumentSource(await response.text(), url, (url, options) => fetch(url, { ...options, signal }))
+    return readDocumentSource(await response.text(), url, (url, options) => fetch(url, { ...options, signal: signal && options.signal ? AbortSignal.any([signal, options.signal]) : signal ?? options.signal }))
   }
   const [{ document, ...source }, mappings] = await Promise.all([read(entry.openApiUrl, true), read(entry.endpointMappingsUrl)])
   if (!document?.openapi || typeof document.paths !== 'object' || !document.paths) throw new Error('Expected an OpenAPI document with paths.')

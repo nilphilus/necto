@@ -1,3 +1,4 @@
+import { readBoundedText } from './response.js'
 import { parse } from 'yaml'
 export const DOCUMENT_LIMIT = 5 * 1024 * 1024
 export function parseDocument(text, { onConversion } = {}) {
@@ -173,23 +174,27 @@ export async function bundleReferences(document, baseUrl, fetcher = fetch) {
           throw new Error(
             'External references must use HTTP(S) without credentials.'
           )
+        // Cross-origin documents can be configured explicitly and resolved from the loaded catalog.
+        if (url.origin !== new URL(baseUrl).origin) continue
         const target = url.href
         if (target === baseUrl) value.$ref = fragment || '#'
         else {
           if (!documents.has(target)) {
             if (documents.size >= 32)
               throw new Error('External reference limit: 32 documents.')
+            const signal = AbortSignal.timeout(15000)
             const response = await fetcher(target, {
+              signal,
               credentials: 'omit',
+              redirect: 'error',
+              referrerPolicy: 'no-referrer',
               headers: {
                 Accept: 'application/json, application/yaml, text/yaml'
               }
             })
             if (!response.ok)
               throw new Error(`External reference HTTP ${response.status}`)
-            const text = await response.text()
-            if (text.length > DOCUMENT_LIMIT)
-              throw new Error('External reference exceeds 5 MB.')
+            const { text } = await readBoundedText(response, { signal, responseLimitBytes: DOCUMENT_LIMIT })
             const child = parse(text, { maxAliasCount: 100, uniqueKeys: true })
             documents.set(target, child)
             pending.push(child)
