@@ -3,7 +3,7 @@ import { composedChoices } from '../workbench/schema.js'
 import { bodyPolicy } from '../workbench/sensitiveSchema.js'
 import { sensitiveTransport } from '../workbench/privacy.js'
 import { schemaTemplate, formatTemplate, TemplateLimitError, TEMPLATE_CHARACTER_LIMIT, TEMPLATE_NOTICE } from './schemaTemplate.js'
-import { bodyContent, buildNonJsonBody, isJson } from '../workbench/body.js'
+import { bodyContent, buildNonJsonBody, isJson, positionalMultipart } from '../workbench/body.js'
 import { jsonBodyIssue } from './bodyHelp.js'
 export const formatJson = value => JSON.stringify(value, null, 2)
 export const fieldKey = parameter => `${parameter.in}:${parameter.name}`
@@ -94,6 +94,7 @@ export function initialPayload(operation, mediaType) {
       const example = content.example ?? Object.values(content.examples ?? {}).map(operation.resolve).find(value => value && Object.hasOwn(value, 'value'))?.value
       if (/(?:\/|\+)xml(?:;|$)/i.test(entry[0]) && content.schema && typeof example !== 'string')
         return { body: xmlTemplate(operation, content.schema, example), notice: '' }
+      if (example === undefined && positionalMultipart(operation, entry[0])) return { body: '[]', notice: '' }
       if (typeof example === 'string' && example.length > TEMPLATE_CHARACTER_LIMIT) throw new TemplateLimitError()
       return { body: example === undefined ? '' : typeof example === 'string' ? example : formatTemplate(example), notice: '' }
     }
@@ -348,7 +349,7 @@ export function buildRequest(operation, configuration, draft, values = new Map()
         options.body = body
       }
     } else options.body = buildNonJsonBody(operation, draft, content[0])
-    if (options.body !== undefined && !(options.body instanceof FormData)) headers.set('Content-Type', content[0] === 'multipart/form-data' && options.body instanceof Blob ? options.body.type : content[0])
+    if (options.body !== undefined && !(options.body instanceof FormData)) headers.set('Content-Type', content[0].startsWith('multipart/') && options.body instanceof Blob ? options.body.type : content[0])
   }
   for (const [key, value] of values) {
     if (typeof key === 'string' && key.startsWith('header:') && !declared.has(key)) headers.set(key.slice(7), value)

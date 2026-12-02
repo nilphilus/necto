@@ -139,12 +139,17 @@ export function multipartHeaders(operation, mediaType, field) {
   })
 }
 
-function serializeMultipart(form, draft, headersByField) {
+function multipartBoundary(draft) {
   let boundary = multipartBoundaries.get(draft)
   if (!boundary) {
     boundary = 'necto-' + globalThis.crypto.randomUUID()
     multipartBoundaries.set(draft, boundary)
   }
+  return boundary
+}
+
+function serializeMultipart(form, draft, headersByField) {
+  const boundary = multipartBoundary(draft)
   const quote = value => String(value).replace(/[\r\n"]/g, char => ({ '\r': '%0D', '\n': '%0A', '"': '%22' })[char])
   const parts = []
   for (const [name, value] of form) {
@@ -160,7 +165,53 @@ function serializeMultipart(form, draft, headersByField) {
   return new Blob(parts, { type: `multipart/form-data; boundary=${boundary}` })
 }
 
+export function positionalMultipart(operation, type) {
+  const media = operation.requestBody?.content?.[type]
+  return /^multipart\//i.test(type ?? '') && media && (media.prefixEncoding || media.itemEncoding)
+    ? media : undefined
+}
+
+function orderedMultipart(operation, draft, type, media) {
+  let values
+  try { values = JSON.parse(draft.body?.trim() || '[]') }
+  catch { throw new Error('Enter a JSON array with one value per multipart position.') }
+  if (!Array.isArray(values)) throw new Error('Enter a JSON array with one value per multipart position.')
+  if (values.length > 200) throw new Error('Use at most 200 multipart positions.')
+  const boundary = multipartBoundary(draft)
+  const parts = []
+  for (const [index, value] of values.entries()) {
+    const encoding = media.prefixEncoding?.[index] ?? media.itemEncoding
+    const contentType = encoding?.contentType ?? (value !== null && typeof value === 'object' ? 'application/json' : 'text/plain')
+    if (!/^[\w!#$&^.+-]+\/[\w!#$&^.+-]+(?: *;[^\x00-\x1f\x7f,]+)?$/.test(contentType) ||
+        /^multipart\//i.test(contentType)) throw new Error(`Part ${index + 1} needs a supported content type.`)
+    let header = `--${boundary}\r\nContent-Type: ${contentType}`
+    let disposition = false
+    for (const [name, raw] of Object.entries(encoding?.headers ?? {})) {
+      if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name) ||
+          /^(content-type|content-length|transfer-encoding)$/i.test(name)) continue
+      const definition = operation.resolve(raw)
+      const schema = operation.resolve(definition?.schema ?? definition?.content?.['text/plain']?.schema)
+      const supplied = definition?.example ?? schema?.default ?? schema?.example
+      if (supplied == null) {
+        if (definition?.required) throw new Error(`Part ${index + 1} requires a declared value for ${name}.`)
+        continue
+      }
+      const text = String(supplied)
+      if (/[\x00-\x1f\x7f]/.test(text)) throw new Error(`Part ${index + 1} has an invalid ${name} value.`)
+      if (name.toLowerCase() === 'content-disposition') disposition = true
+      header += `\r\n${name}: ${text}`
+    }
+    if (type === 'multipart/form-data' && !disposition)
+      throw new Error(`Part ${index + 1} needs a declared Content-Disposition header.`)
+    parts.push(header + '\r\n\r\n', isJson(contentType) ? JSON.stringify(value) : String(value ?? ''), '\r\n')
+  }
+  parts.push(`--${boundary}--\r\n`)
+  return new Blob(parts, { type: `${type}; boundary=${boundary}` })
+}
+
 export function buildNonJsonBody(operation, draft, type) {
+  const positional = positionalMultipart(operation, type)
+  if (positional) return orderedMultipart(operation, draft, type, positional)
   if (
     type === 'multipart/form-data' ||
     type === 'application/x-www-form-urlencoded'
