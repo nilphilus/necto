@@ -22,7 +22,10 @@ test('preview and preflight agree on external server and preset-covered response
     path: '/detail/{id}',
     tags: [],
     parameters: [parameter],
-    configuration: { openApiUrl: 'https://partner.test/openapi.json' },
+    configuration: {
+      openApiUrl: 'https://partner.test/openapi.json',
+      apiBaseUrl: 'https://sandbox.partner.test/',
+    },
     resolve: (schema) => schema,
   }
   const step = (op, bindings = []) => ({
@@ -67,6 +70,11 @@ test('preview and preflight agree on external server and preset-covered response
   assert.equal(request.url.href, 'https://sandbox.partner.test/v2/detail/17')
   assert.equal(preview.responseInputs, plan[1].bindings.length)
   assert.equal(preview.responseInputs, 0)
+  const unapproved = {
+    ...context,
+    configuration: { ...context.configuration, serverProfiles: { partner: { url: 'https://other.test/v2' } } },
+  }
+  assert.throws(() => prepareScenario(scenario, unapproved), /Active presets are scoped/)
   const withoutPreset = { ...context, valuesFor: () => new Map() }
   assert.equal(scenarioTargets(scenario, withoutPreset)[1].responseInputs, 1)
   assert.equal(prepareScenario(scenario, withoutPreset)[1].bindings.length, 1)
