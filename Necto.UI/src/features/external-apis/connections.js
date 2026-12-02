@@ -1,6 +1,6 @@
 import { workspaceIdentity } from '../workbench/workspaceIdentity.js'
 import { onWorkspaceImport } from '../workbench/workspaceUpdates.js'
-import { readDocumentSource } from '../workbench/document.js'
+import { readDocumentSource, readMetadataText } from '../workbench/document.js'
 import { computed, onScopeDispose, reactive, ref, watch } from 'vue'
 
 export function httpUrl(value, label, base) {
@@ -26,13 +26,16 @@ export function normalizeConnection(input) {
 
 const signature = entry => JSON.stringify([entry.openApiUrl, entry.endpointMappingsUrl, entry.apiBaseUrl])
 export async function loadConnection(entry, signal, authentication) {
+  const timeout = AbortSignal.timeout(15000)
+  signal = signal ? AbortSignal.any([signal, timeout]) : timeout
   const read = async (url, apiDocument = false) => {
     const options = { signal, headers: { Accept: apiDocument ? 'application/json, application/yaml, text/yaml' : 'application/json' }, credentials: 'omit' }
     const response = await (authentication?.metadataFetch(url, entry.id, options) ?? fetch(url, options))
     if (!response.ok) throw new Error(`HTTP ${response.status} loading ${url}`)
-    if (!apiDocument) return response.json()
+    if (!apiDocument) return response.body?.getReader
+      ? JSON.parse(await readMetadataText(response, signal)) : response.json()
     if (typeof response.text !== 'function') return { document: await response.json() }
-    return readDocumentSource(await response.text(), url, (url, options) => fetch(url, { ...options, signal: signal && options.signal ? AbortSignal.any([signal, options.signal]) : signal ?? options.signal }))
+    return readDocumentSource(await readMetadataText(response, signal), url, (url, options) => fetch(url, { ...options, signal: signal && options.signal ? AbortSignal.any([signal, options.signal]) : signal ?? options.signal }))
   }
   const [{ document, ...source }, mappings] = await Promise.all([read(entry.openApiUrl, true), read(entry.endpointMappingsUrl)])
   if (!document?.openapi || typeof document.paths !== 'object' || !document.paths) throw new Error('Expected an OpenAPI document with paths.')
