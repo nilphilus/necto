@@ -7,6 +7,9 @@ function shapes(raw, resolve) {
     if(!value||typeof value!=='object'||seen.has(value))continue
     if(seen.size>=64)throw new Error(LIMIT_MESSAGE)
     seen.add(value);result.push(value)
+    // Privacy uses the union of possible branches, including when a condition is ambiguous.
+    stack.push(value.then, value.else)
+    for (const dependency of Object.values(value.dependentSchemas ?? {})) stack.push(dependency)
     for(const kind of ['allOf','oneOf','anyOf'])if(Array.isArray(value[kind]))stack.push(...value[kind].slice(0,65))
   }
   return result
@@ -30,7 +33,9 @@ function hasSensitive(raw,resolve) {
     seen.add(value)
     if(Array.isArray(value['x-necto-sensitive-properties'])&&value['x-necto-sensitive-properties'].length)return true
     if(value['x-necto-sensitive']===true)return true
-    if(value.items)stack.push(value.items)
+    stack.push(value.items, value.additionalProperties, value.then, value.else)
+    for (const child of Object.values(value.patternProperties ?? {})) stack.push(child)
+    for (const child of Object.values(value.dependentSchemas ?? {})) stack.push(child)
     if(Array.isArray(value.prefixItems))stack.push(...value.prefixItems.slice(0,4001))
     for(const kind of ['allOf','oneOf','anyOf'])if(Array.isArray(value[kind]))stack.push(...value[kind].slice(0,4001))
     for(const property of Object.values(value.properties??{}))stack.push(property)
@@ -55,7 +60,13 @@ export function redactSchema(value,raw,resolve=value=>value,mode='mask') {
     const hidden=new Set(variants.flatMap(schema=>Array.isArray(schema['x-necto-sensitive-properties'])?schema['x-necto-sensitive-properties']:[])),entries=[]
     for(const [key,item] of Object.entries(value)) {
       if(hidden.has(key)){if(mode!=='omit')entries.push([key,'[redacted]']);continue}
-      const child={allOf:variants.flatMap(schema=>schema.properties?.[key]?[schema.properties[key]]:schema.additionalProperties&&typeof schema.additionalProperties==='object'?[schema.additionalProperties]:[])}
+      const child = { allOf: variants.flatMap(schema => {
+        const patterns = Object.values(schema.patternProperties ?? {})
+        // Conservatively apply sensitive pattern schemas when deciding whether to retain a value.
+        const property = Object.hasOwn(schema.properties ?? {}, key)
+          ? schema.properties[key] : schema.additionalProperties
+        return [property, ...patterns.filter(pattern => hasSensitive(pattern, resolve))]
+      }) }
       const result=visit(item,child,depth+1);if(result!==undefined)entries.push([key,result])
     }
     return Object.fromEntries(entries)
