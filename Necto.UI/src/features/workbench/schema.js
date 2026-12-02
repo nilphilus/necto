@@ -1,14 +1,15 @@
 import { RE2JS } from 're2js'
 import { jsonEqual } from './equality.js'
+function patternMatches(pattern, value) {
+  if (typeof pattern !== 'string' || pattern.length > 256 || value.length > 2048) return undefined
+  try { return RE2JS.compile(pattern).test(value) }
+  catch { return undefined }
+}
+
 export function matchingPropertySchemas(schema, name) {
   const matches = []
   for (const [pattern, child] of Object.entries(schema.patternProperties ?? {}).slice(0, 100)) {
-    if (pattern.length > 256 || name.length > 2048) continue
-    try {
-      if (RE2JS.compile(pattern).test(name)) matches.push(child)
-    } catch {
-      // Unsupported expressions stay in the published contract.
-    }
+    if (patternMatches(pattern, name)) matches.push(child)
   }
   return matches
 }
@@ -55,16 +56,29 @@ export function schemaIssues(
   if (schema.const !== undefined && !jsonEqual(schema.const, value))
     add('does not match const')
   if (typeof value === 'number') {
-    if (schema.minimum !== undefined && value < schema.minimum)
-      add(`minimum ${schema.minimum}`)
-    if (schema.maximum !== undefined && value > schema.maximum)
-      add(`maximum ${schema.maximum}`)
+    const min = typeof schema.exclusiveMinimum === 'number' ? schema.exclusiveMinimum
+      : schema.exclusiveMinimum === true ? schema.minimum : undefined
+    const max = typeof schema.exclusiveMaximum === 'number' ? schema.exclusiveMaximum
+      : schema.exclusiveMaximum === true ? schema.maximum : undefined
+    if (min !== undefined && value <= min) add(`must be greater than ${min}`)
+    else if (schema.minimum !== undefined && value < schema.minimum) add(`minimum ${schema.minimum}`)
+    if (max !== undefined && value >= max) add(`must be less than ${max}`)
+    else if (schema.maximum !== undefined && value > schema.maximum) add(`maximum ${schema.maximum}`)
+    if (schema.multipleOf > 0) {
+      const ratio = value / schema.multipleOf
+      const tolerance = Math.min(1e-8, Number.EPSILON * Math.max(1, Math.abs(ratio)) * 4)
+      if (Number.isFinite(ratio) && Math.abs(ratio - Math.round(ratio)) > tolerance)
+        add(`must be a multiple of ${schema.multipleOf}`)
+    }
   }
   if (typeof value === 'string') {
-    if (schema.minLength !== undefined && value.length < schema.minLength)
-      add(`minimum length ${schema.minLength}`)
-    if (schema.maxLength !== undefined && value.length > schema.maxLength)
-      add(`maximum length ${schema.maxLength}`)
+    if (schema.minLength !== undefined || schema.maxLength !== undefined) {
+      let length = 0
+      for (const _ of value) length++
+      if (schema.minLength !== undefined && length < schema.minLength) add(`minimum length ${schema.minLength}`)
+      if (schema.maxLength !== undefined && length > schema.maxLength) add(`maximum length ${schema.maxLength}`)
+    }
+    if (patternMatches(schema.pattern, value) === false) add('does not match the declared pattern')
   }
   if (type === 'object') {
     if (schema.propertyNames !== undefined)
