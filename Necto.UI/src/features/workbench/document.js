@@ -134,11 +134,11 @@ function convertSwagger(source) {
 export async function readDocumentSource(text, url, fetcher) {
   let convertedFrom
   const parsed = parseDocument(text, { onConversion: version => { convertedFrom = version } })
-  const document = await bundleReferences(parsed, url, fetcher)
+  const document = await bundleReferences(parsed, url, fetcher, { sameOriginOnly: true })
   return { document, sourceText: text, convertedFrom }
 }
 
-export async function bundleReferences(document, baseUrl, fetcher = fetch) {
+export async function bundleReferences(document, baseUrl, fetcher = fetch, { sameOriginOnly = false } = {}) {
   const documents = new Map([[baseUrl, document]]),
     pending = [document],
     references = Object.create(null)
@@ -175,7 +175,7 @@ export async function bundleReferences(document, baseUrl, fetcher = fetch) {
             'External references must use HTTP(S) without credentials.'
           )
         // Cross-origin documents can be configured explicitly and resolved from the loaded catalog.
-        if (url.origin !== new URL(baseUrl).origin) continue
+        if (sameOriginOnly && url.origin !== new URL(baseUrl).origin) continue
         const target = url.href
         if (target === baseUrl) value.$ref = fragment || '#'
         else {
