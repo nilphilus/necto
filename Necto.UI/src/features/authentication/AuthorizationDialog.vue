@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { API_ACCESS } from './authentication.js'
+import { startDeviceOAuth } from './deviceOAuth.js'
 import { startOAuth } from './oauth.js'
 const props = defineProps({ authentication: Object, apiId: String, retryDocumentation: Function })
 const emit = defineEmits(['close'])
@@ -23,6 +24,7 @@ const metadata = ref(true),
   pending = ref(false)
 const feedback = ref('')
 let oauth
+const deviceChallenge = ref(null)
 const records = computed(() => [...props.authentication.apis.values()])
 const api = computed(() => props.authentication.apis.get(selectedApi.value))
 const schemes = computed(() => Object.entries(api.value?.schemes ?? {}))
@@ -38,6 +40,8 @@ const scheme = computed(() =>
           : { type: 'http', scheme: manualType.value }
 )
 const isOAuth = computed(() => ['oauth2', 'openIdConnect'].includes(scheme.value?.type))
+const deviceFlow = computed(() => scheme.value?.flows?.deviceAuthorization)
+const hasInteractiveFlow = computed(() => scheme.value?.type === 'openIdConnect' || scheme.value?.flows?.authorizationCode)
 const isCookie = computed(
   () => scheme.value?.type === 'browserSession' || scheme.value?.in === 'cookie'
 )
@@ -138,18 +142,21 @@ async function retryMetadata() {
     pending.value = false
   }
 }
-async function signIn() {
+async function signIn(device = false) {
   error.value = ''
   try {
     if (!origins.value.length) throw new Error('Choose at least one API origin.')
     pending.value = true
-    oauth = startOAuth({
+    const settings = {
       scheme: scheme.value,
       base: api.value.configuration.openApiUrl,
       clientId: clientId.value,
       scopes: scopes.value.split(/\s+/).filter(Boolean),
       redirectUri,
-    })
+    }
+    oauth = device ? startDeviceOAuth({
+      ...settings, flow: deviceFlow.value, onChallenge: challenge => { deviceChallenge.value = challenge },
+    }) : startOAuth(settings)
     const result = await oauth.promise
     props.authentication.save(selectedApi.value, schemeName.value, scheme.value, {
       ...input(),
@@ -161,6 +168,7 @@ async function signIn() {
   } finally {
     pending.value = false
     oauth = null
+    deviceChallenge.value = null
   }
 }
 onMounted(() => {
@@ -275,14 +283,15 @@ onBeforeUnmount(() => {
           ><label
             >Scopes (space separated) <input v-model="scopes" placeholder="openid profile api.read"
           /></label>
-          <p class="muted">
+          <p v-if="hasInteractiveFlow" class="muted">
             Interactive sign-in uses Authorization Code + PKCE (no client secret). Register this
             redirect URI with your identity provider:
           </p>
-          <code>{{ redirectUri }}</code
-          ><button type="button" class="secondary" @click="signIn">
+          <code v-if="hasInteractiveFlow">{{ redirectUri }}</code
+          ><button type="button" class="secondary" v-if="hasInteractiveFlow" @click="signIn()">
             Sign in with identity provider
-          </button></template
+          </button>
+          <button v-if="deviceFlow" type="button" class="secondary" @click="signIn(true)">Sign in with a device code</button></template
         >
         <details class="credential-scope">
           <summary>
@@ -321,6 +330,10 @@ onBeforeUnmount(() => {
         </button>
       </fieldset>
     </form>
+    <div v-if="deviceChallenge" role="status">
+      <a :href="deviceChallenge.url" target="_blank" rel="noopener noreferrer">Open verification page</a>
+      <span> and enter <code>{{ deviceChallenge.code }}</code>.</span>
+    </div>
     <p v-if="pending && oauth" role="status">
       Waiting for sign-in…
       <button type="button" class="secondary" @click="oauth?.abort()">Cancel sign-in</button>
