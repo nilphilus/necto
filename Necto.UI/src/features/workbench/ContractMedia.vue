@@ -13,7 +13,7 @@ const proposed = computed(() => {
 function apply() { if (!props.canApply || proposed.value.error) return; emit('use-example', {mediaType:props.mediaType,value:example.value}); review.value = false }
 const preview = value => String(value ?? '').slice(0, 4000)
 
-const examples = computed(() => mediaExamples(props.content, props.resolve));
+const examples = computed(() => mediaExamples(props.content, props.resolve, props.mediaType));
 const examplePage = ref(0)
 const pages = computed(() => Math.ceil(examples.value.length / 3))
 const visibleExamples = computed(() => examples.value.slice(examplePage.value * 3, (examplePage.value + 1) * 3))

@@ -26,3 +26,11 @@ test('form examples populate editors without retaining or fetching file bytes',(
  const session={fields:{},body:'',bindings:[],binaryFile:new Blob(['old'])};applyRequestExample(op,session,requestExamples(op)[0])
  assert.equal(session.formFields[0].value,'INV-42');assert.equal(session.formFields[1].attachmentRequired,true);assert.deepEqual(session.formFields[1].files,[]);assert.equal(session.binaryFile,undefined)
 })
+
+test('OpenAPI 3.2 examples use structured data and decode serialized JSON', () => {
+  const example = (value, type) => mediaExamples({ examples: { demo: value } }, resolve, type)[0]
+  assert.deepEqual(example({ dataValue: { id: 5 } }, 'application/json').value, { id: 5 })
+  assert.equal(example({ serializedValue: '"sample"' }, 'application/json').value, 'sample')
+  assert.equal(example({ serializedValue: '{broken' }, 'application/json').available, false)
+  assert.equal(example({ dataValue: { id: 5 }, serializedValue: '<id>5</id>' }, 'application/xml').value, '<id>5</id>')
+})
