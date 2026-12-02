@@ -1,3 +1,4 @@
+import { readMetadataText } from '../workbench/document.js'
 import { linkResponseBody, isRedactedResponseValue } from '../workbench/sensitiveSchema.js'
 import { interpolateRuntimeExpression } from '../workbench/runtimeExpression.js'
 import { sensitiveTransport } from '../workbench/privacy.js'
@@ -125,10 +126,11 @@ export function useRelatedEndpoints(configuration, operations, externalContexts 
     const controller = new AbortController()
     onCleanup(() => controller.abort())
     try {
-      const options = { signal: controller.signal, headers: { Accept: 'application/json' } }
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)])
+      const options = { signal, redirect: 'error', headers: { Accept: 'application/json' } }
       const response = await (authentication?.metadataFetch(url, 'local', options) ?? fetch(url, options))
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
-      const entries = await response.json()
+      const entries = response.body?.getReader ? JSON.parse(await readMetadataText(response, signal)) : await response.json()
       if (!Array.isArray(entries)) throw new Error('Expected a list of endpoint mappings')
       if (!controller.signal.aborted) mappings.value = entries
     } catch (cause) {
