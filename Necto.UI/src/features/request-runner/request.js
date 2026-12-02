@@ -312,6 +312,7 @@ export function buildRequest(operation, configuration, draft, values = new Map()
   const declared = new Set(parameters.map(contextKey))
   const pathParameters = new Map()
   let path = operation.path
+  let redactedPath = operation.path
   let querystring
   for (const parameter of parameters) {
     const key = contextKey(parameter)
@@ -328,12 +329,15 @@ export function buildRequest(operation, configuration, draft, values = new Map()
     const serialized = serializeParameter(jsonParameterContent(parameter) ? { name: parameter.name, in: parameter.in } : parameter, value, url, path)
     if (parameter.in === 'path') {
       path = serialized
-      if (!sensitiveTransport(operation, 'path', parameter.name)) pathParameters.set(parameter.name, value)
+      const sensitive = sensitiveTransport(operation, 'path', parameter.name)
+      redactedPath = serializeParameter(parameter, sensitive ? '[redacted]' : value, url, redactedPath)
+      if (!sensitive) pathParameters.set(parameter.name, value)
     }
     if (parameter.in === 'header') headers.set(parameter.name, serialized)
   }
   if (/\{[^}]+\}/.test(path)) throw new Error('A path parameter is missing.')
-  url.pathname = url.pathname.replace(/\/$/, '') + path
+  const basePath = url.pathname.replace(/\/$/, '')
+  url.pathname = basePath + path
   if (querystring !== undefined) url.search = querystring.replaceAll('#', '%23')
 
   if (['CONNECT', 'TRACE', 'TRACK'].includes(operation.method.toUpperCase())) throw new Error('This HTTP method is blocked by browsers. Export a code snippet to use a compatible client.')
@@ -355,7 +359,10 @@ export function buildRequest(operation, configuration, draft, values = new Map()
     if (typeof key === 'string' && key.startsWith('header:') && !declared.has(key)) headers.set(key.slice(7), value)
   }
   if (options.body instanceof FormData) headers.delete('Content-Type')
-  return { url, options, pathParameters, bodyPolicy: bodyPolicy(operation, draft) }
+  return { url, options, pathParameters, redactedPath: basePath + redactedPath,
+    sensitiveHeaders: [...headers.keys()].filter(name => sensitiveTransport(operation, 'header', name)),
+    sensitiveQuery: [...url.searchParams.keys()].filter(name => sensitiveTransport(operation, 'query', name)),
+    bodyPolicy: bodyPolicy(operation, draft) }
 }
 
 export { sendRequest } from '../workbench/response.js'
