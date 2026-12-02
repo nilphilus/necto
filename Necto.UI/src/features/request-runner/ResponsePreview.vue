@@ -1,4 +1,5 @@
 <script setup>
+import { schemaIssues } from '../workbench/schema.js'
 import { responseCallbacks } from './responseCallbacks.js'
 import { expansionPlan } from './expansion.js'
 import { responseCollection } from './responseCollection.js'
@@ -29,6 +30,23 @@ const props = defineProps({
 })
 const emit = defineEmits(['select-object'])
 const callbacks = computed(() => responseCallbacks(props.operation, props.result))
+const contractHintsOpen = ref(false)
+const responseSchema = computed(() => {
+  const operation = props.operation
+  const result = props.result
+  if (!operation || result.incomplete || result.json === undefined) return undefined
+  const status = String(result.status)
+  const response = operation.resolve(operation.responses?.[status] ??
+    operation.responses?.[status[0] + 'XX'] ?? operation.responses?.default)
+  const type = result.contentType?.split(';')[0].trim().toLowerCase()
+  const media = operation.resolve(response?.content?.[type] ??
+    response?.content?.[type?.split('/')[0] + '/*'] ?? response?.content?.['*/*'])
+  return result.stream ? media?.itemSchema : media?.schema
+})
+const contractHints = computed(() => contractHintsOpen.value && responseSchema.value !== undefined
+  ? schemaIssues(props.result.json, responseSchema.value, props.operation.resolve)
+  : [])
+watch(() => props.result, () => { contractHintsOpen.value = false })
 const responseTarget = computed(() => {
   try {
     const url = new URL(props.result.sentRequest.url)
@@ -382,6 +400,14 @@ function closeDetails(event) {
               <dd>{{ value }}</dd></template
             >
           </dl>
+          <details v-if="responseSchema !== undefined" :open="contractHintsOpen"
+            @toggle="contractHintsOpen = $event.currentTarget.open">
+            <summary>{{ result.stream ? 'Event schema hints' : 'Response schema hints' }}</summary>
+            <template v-if="contractHintsOpen">
+              <ul v-if="contractHints.length"><li v-for="(issue, index) in contractHints" :key="index">{{ issue }}</li></ul>
+              <p v-else>No issues found by the supported schema checks.</p>
+            </template>
+          </details>
           <details v-if="callbacks.length">
             <summary>OpenAPI callbacks</summary>
             <div v-for="callback in callbacks" :key="callback.name + callback.expression">
