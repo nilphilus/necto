@@ -5,7 +5,7 @@ import { responseCallbacks } from './responseCallbacks.js'
 import { expansionPlan } from './expansion.js'
 import { responseCollection } from './responseCollection.js'
 import { tablePreferenceKey } from '../workbench/previewPreferences.js'
-import { computed, nextTick, ref, markRaw, useId, watch, reactive } from 'vue'
+import { computed, inject, nextTick, ref, markRaw, useId, watch, reactive } from 'vue'
 import { responseFilename } from '../workbench/response.js'
 import CollectionTable from '../workbench/CollectionTable.vue'
 import { tableColumns } from '../workbench/collectionTable.js'
@@ -14,6 +14,8 @@ import { pageRange, TEXT_PAGE_SIZE } from './preview.js'
 import { usePreviewHeight } from './usePreviewHeight.js'
 import PayloadSearch from '../payload-search/PayloadSearch.vue'
 import { valueAtPath, pathLabel } from '../payload-search/search.js'
+import { appearanceKey } from '../appearance/useAppearance.js'
+import PreviewIcon from './PreviewIcon.vue'
 import JsonNode from './JsonNode.vue'
 import XmlPreview from './XmlPreview.vue'
 import { isXmlResponse } from './xmlDetection.js'
@@ -30,6 +32,35 @@ const props = defineProps({
   stale: Boolean,
 })
 const emit = defineEmits(['select-object'])
+const appearance = inject(appearanceKey, () => reactive({
+  showPreviewCopy: true,
+  showPreviewExpand: true,
+  showPreviewFocus: true,
+}), true)
+const copiedPath = ref(null)
+const copyStatus = ref('')
+let copyAttempt = 0
+
+async function copyValue(value, path) {
+  const attempt = ++copyAttempt
+  copiedPath.value = null
+  copyStatus.value = ''
+  try {
+    await navigator.clipboard.writeText(typeof value === 'string' ? value : JSON.stringify(value))
+    if (attempt !== copyAttempt) return
+    copiedPath.value = JSON.stringify(path)
+    copyStatus.value = 'Value copied'
+  } catch {
+    if (attempt !== copyAttempt) return
+    copyStatus.value = 'Could not copy value'
+  }
+}
+watch(() => props.result, () => {
+  copyAttempt++
+  copiedPath.value = null
+  copyStatus.value = ''
+})
+
 const callbacks = computed(() => responseCallbacks(props.operation, props.result))
 const contractHintsOpen = ref(false)
 const responseContract = computed(() => {
@@ -439,6 +470,24 @@ function closeDetails(event) {
           </p>
         </div>
       </details>
+      <div v-if="result.json !== undefined && !raw && !table" class="preview-icon-settings" role="group" aria-label="Preview icons">
+        <button type="button" aria-label="Show Copy value icons" :aria-pressed="appearance.showPreviewCopy"
+          :title="appearance.showPreviewCopy ? 'Hide Copy value icons' : 'Show Copy value icons'"
+          @click="appearance.showPreviewCopy = !appearance.showPreviewCopy">
+          <PreviewIcon name="copy" />
+        </button>
+        <button type="button" aria-label="Show Expand All Children icons" :aria-pressed="appearance.showPreviewExpand"
+          :title="appearance.showPreviewExpand ? 'Hide Expand All Children icons' : 'Show Expand All Children icons'"
+          @click="appearance.showPreviewExpand = !appearance.showPreviewExpand">
+          <PreviewIcon name="expand" />
+        </button>
+        <button type="button" aria-label="Show Focus icons" :aria-pressed="appearance.showPreviewFocus"
+          :title="appearance.showPreviewFocus ? 'Hide Focus icons' : 'Show Focus icons'"
+          @click="appearance.showPreviewFocus = !appearance.showPreviewFocus">
+          <PreviewIcon name="focus" />
+        </button>
+      </div>
+      <span class="copy-status" :class="{ 'copy-error': copyStatus && !copiedPath }" role="status">{{ copyStatus }}</span>
     </div>
     <div v-if="result.selectedPath" class="selection-toolbar">
       <span role="status" class="selection-label">{{ selectionNote || selectionLabel(operation, result) }}</span>
@@ -504,6 +553,11 @@ function closeDetails(event) {
       <JsonNode :selection-note="selectionNote"
         :expansion="expansion"
         :preview-state="previewState"
+        :show-copy="appearance.showPreviewCopy"
+        :show-expand="appearance.showPreviewExpand"
+        :show-focus="appearance.showPreviewFocus"
+        :copied-path="copiedPath"
+        :copy-value="copyValue"
         @focus="focusNode"
         @toggle-children="toggleChildren"
         @page="previewPage"
@@ -674,6 +728,36 @@ function closeDetails(event) {
 .response-details {
   position: relative;
   margin-left: auto;
+}
+.preview-icon-settings {
+  display: inline-flex;
+  gap: 0.2rem;
+}
+.preview-toolbar .preview-icon-settings button {
+  display: grid;
+  place-items: center;
+  padding: 0.25rem;
+  color: var(--muted);
+}
+.preview-toolbar .preview-icon-settings button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.copy-status:not(.copy-error) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.copy-error {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  padding: 0.25rem 0.4rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
 }
 .response-details summary {
   cursor: pointer;

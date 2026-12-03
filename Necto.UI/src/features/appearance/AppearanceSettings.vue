@@ -30,6 +30,12 @@ defineProps({ appearance: { type: Object, required: true } })
       </label>
     </fieldset>
     <fieldset>
+      <legend>Response preview</legend>
+      <label><input v-model="appearance.showPreviewCopy" type="checkbox"> Show Copy value icons</label>
+      <label><input v-model="appearance.showPreviewExpand" type="checkbox"> Show Expand All Children icons</label>
+      <label><input v-model="appearance.showPreviewFocus" type="checkbox"> Show Focus icons</label>
+    </fieldset>
+    <fieldset>
       <legend>Panel widths on desktop</legend>
       <label for="appearance-catalog-width">Endpoint catalog <output>{{ appearance.catalogWidth }} px</output></label>
       <input id="appearance-catalog-width" v-model.number="appearance.catalogWidth" type="range" min="180" max="360">
