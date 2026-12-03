@@ -1,7 +1,7 @@
 <script setup>
 import brandMark from '../../docs/landing-page/assets/mark.svg?inline'
 import AppearanceSettings from './features/appearance/AppearanceSettings.vue'
-import { useAppearance } from './features/appearance/useAppearance.js'
+import { appearanceKey, useAppearance } from './features/appearance/useAppearance.js'
 import { registerWorkspaceApis } from './features/authentication/registerWorkspaceApis.js'
 import { useScenarioFolder } from './features/scenario-folder/useScenarioFolder.js'
 import OperationTasks from './features/api-catalog/OperationTasks.vue'
@@ -10,7 +10,7 @@ import { scenarioTargets } from './features/scenarios/scenarioTargets.js'
 import { useScenarioEditing } from './features/scenarios/useScenarioEditing.js'
 import { workspaceIdentity } from './features/workbench/workspaceIdentity.js'
 import { usePresets } from './features/presets/usePresets.js'
-import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, provide, ref, shallowRef, watch } from 'vue'
 import WorkspaceSettings from './features/workbench/WorkspaceSettings.vue'
 import CurlImport from './features/workbench/CurlImport.vue'
 import AgentPanel from './features/agents/AgentPanel.vue'
@@ -102,6 +102,7 @@ const defaultPresetColor = '#287557'
 const settingsOpen = ref(false)
 const settingsTab = ref('presets')
 const appearance = useAppearance()
+provide(appearanceKey, appearance)
 const skeletonWalking = ref(false)
 let stampClicks = 0
 let firstStampClick = 0

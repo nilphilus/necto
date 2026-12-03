@@ -1,5 +1,7 @@
 import { reactive, watch } from 'vue'
 
+export const appearanceKey = Symbol('appearance')
+
 const storageKey = 'necto:appearance'
 const themes = ['light', 'dark', 'system']
 const responseViews = ['auto', 'preview', 'raw']
@@ -18,6 +20,9 @@ export function useAppearance() {
   const appearance = reactive({
     theme: themes.includes(saved?.theme) ? saved.theme : defaults.theme,
     pinNextRequests: typeof saved?.pinNextRequests === 'boolean' ? saved.pinNextRequests : defaults.pinNextRequests,
+    showPreviewCopy: saved?.showPreviewCopy !== false,
+    showPreviewExpand: saved?.showPreviewExpand !== false,
+    showPreviewFocus: saved?.showPreviewFocus !== false,
     hideDeprecated: saved?.hideDeprecated === true,
     showPaths: saved?.showPaths === true,
     compactCatalog: saved?.compactCatalog === true,

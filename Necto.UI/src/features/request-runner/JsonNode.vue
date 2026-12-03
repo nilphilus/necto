@@ -7,7 +7,9 @@ import { isPrefix } from '../payload-search/search.js'
 import PreviewPager from './PreviewPager.vue'
 import XmlPreview from './XmlPreview.vue'
 import { looksLikeXml } from './xmlDetection.js'
-const props = defineProps({ value: {}, path: { type: Array, required: true }, selectors: Array, canSelect: Function, selectionNote: String, selected: Array, navigation: Object, root: Boolean, expansion: Object, previewState: Object })
+import PreviewIcon from './PreviewIcon.vue'
+
+const props = defineProps({ value: {}, path: { type: Array, required: true }, selectors: Array, canSelect: Function, selectionNote: String, selected: Array, navigation: Object, root: Boolean, expansion: Object, previewState: Object, showCopy: Boolean, showExpand: { type: Boolean, default: true }, showFocus: { type: Boolean, default: true }, copiedPath: String, copyValue: Function })
 const emit=defineEmits(['select','page','toggle-children','focus'])
 const xmlOpen = ref(false)
 const xmlAvailable = computed(() => looksLikeXml(props.value))
@@ -42,7 +44,7 @@ function toggleExpanded() {
 const expansionKey=computed(()=>JSON.stringify(props.path))
 const activeExpansion=computed(()=>props.expansion?.commands.findLast(command=>isPrefix(command.path,props.path)))
 const childrenExpanded=computed(()=>Boolean(activeExpansion.value?.expanded&&activeExpansion.value.paths.has(expansionKey.value)))
-const canToggleChildren = computed(() => props.expansion && container.value && count.value > 0 &&
+const canToggleChildren = computed(() => props.showExpand && props.expansion && container.value && count.value > 0 &&
   ((childrenExpanded.value && activeExpansion.value.path.length === props.path.length) ||
    hasExpandableChildren(props.value, range.value, keys.value)))
 const childrenToggleTitle = computed(() => (childrenExpanded.value ? 'Collapse' : 'Expand') +
@@ -99,6 +101,10 @@ watch([() => props.navigation, () => props.value], () => {
     <button v-if="xmlAvailable" type="button" class="object-selector" :aria-expanded="xmlOpen" :aria-label="(xmlOpen ? 'Close XML preview at ' : 'Preview XML at ') + JSON.stringify(path)" @click="xmlOpen = !xmlOpen">{{ xmlOpen ? 'Back to string' : 'XML preview' }}</button>
     <XmlPreview v-if="xmlOpen" :text="value" />
     <span v-else :class="'token-' + kind"><template v-if="parts">{{ parts.quoted ? '"' : '' }}{{ parts.before }}<mark data-search-match="true">{{ parts.match }}</mark>{{ parts.after }}{{ parts.quoted ? '"' : '' }}</template><template v-else>{{ scalar }}</template></span>
+    <button v-if="showCopy" type="button" class="copy-value" :aria-label="'Copy value at ' + pathKey"
+      :title="copiedPath === pathKey ? 'Value copied' : 'Copy value'" @click="copyValue(value, path)">
+      <PreviewIcon :name="copiedPath === pathKey ? 'copied' : 'copy'" />
+    </button>
     <PreviewPager v-if="kind === 'string' && !xmlOpen" :range="range" label="String characters" @change="changePage" />
   </span>
   <span v-else class="json-object" :data-search-target="target ? 'true' : undefined" :class="{ selected: active, 'search-hit': target }">
@@ -107,23 +113,24 @@ watch([() => props.navigation, () => props.value], () => {
     <small v-if="active && selectionNote" class="object-selector">{{ selectionNote }}</small>
     <button v-if="count" type="button" class="object-selector" :aria-expanded="expanded"
       :aria-label="(expanded ? 'Collapse' : 'Expand') + ' ' + JSON.stringify(path)" @click="toggleExpanded">{{ expanded ? '−' : '+' }}</button>
-    <button v-if="canToggleChildren" type="button" class="object-selector children-toggle" :aria-pressed="childrenExpanded" :aria-label="(childrenExpanded?'Collapse':'Expand')+' children at '+expansionKey" :title="childrenToggleTitle" @click="toggleChildren"><svg class="children-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 2v12 M3 4h3 M3 8h3 M3 12h3" /><path :d="childrenExpanded ? 'M11 13V3 M8.5 5.5 11 3l2.5 2.5' : 'M11 3v10 M8.5 10.5 11 13l2.5-2.5'" /></svg></button>
-    <button v-if="previewState && !root" type="button" class="object-selector focus-toggle"
+    <button v-if="canToggleChildren" type="button" class="object-selector children-toggle" :aria-pressed="childrenExpanded" :aria-label="(childrenExpanded?'Collapse':'Expand')+' children at '+expansionKey" :title="childrenToggleTitle" @click="toggleChildren"><PreviewIcon class="children-icon" :name="childrenExpanded ? 'collapse' : 'expand'" /></button>
+    <button v-if="showFocus && previewState && !root" type="button" class="object-selector focus-toggle"
       :aria-label="'Focus in preview at ' + pathKey" title="Focus in preview" @click="emit('focus', path)">
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-        stroke-width="1.5" stroke-linecap="round" aria-hidden="true" focusable="false">
-        <circle cx="8" cy="8" r="4" /><path d="M8 1.5v3 M8 11.5v3 M1.5 8h3 M11.5 8h3" />
-      </svg>
+      <PreviewIcon name="focus" />
     </button>
     <span v-if="root && path.length" class="token-key">{{ JSON.stringify(path.at(-1)) }} </span>
     <span>{{ array ? '[' : '{' }}</span>
+    <button v-if="showCopy" type="button" class="copy-value" :aria-label="'Copy value at ' + pathKey"
+      :title="copiedPath === pathKey ? 'Value copied' : 'Copy value'" @click="copyValue(value, path)">
+      <PreviewIcon :name="copiedPath === pathKey ? 'copied' : 'copy'" />
+    </button>
     <template v-if="expanded">
       <span v-if="expansionLimited" class="expansion-note" role="status">Some branches remain collapsed to keep the preview responsive. Expand them individually or use Find.</span>
       <PreviewPager :range="range" :label="array ? 'Items' : 'Properties'" @change="changePage" />
       <span v-for="([key, child], index) in entries" :key="key" class="json-entry">
         <span v-if="!array" class="token-key" :class="{ 'search-key': keyTarget(key) }" :data-search-key="keyTarget(key) ? 'true' : undefined">{{ JSON.stringify(key) }}<span class="punctuation">: </span></span>
         <span v-else class="item-index">{{ key }}: </span>
-        <JsonNode :value="child" :path="[...path, key]" :selectors="selectors" :can-select="canSelect" :selection-note="selectionNote" :selected="selected" :navigation="navigation" :expansion="expansion" :preview-state="previewState" @focus="emit('focus', $event)" @page="emit('page',$event)" @toggle-children="emit('toggle-children',$event)" @select="(path, event) => emit('select', path, event)" />{{ range.start + index < count - 1 ? ',' : '' }}
+        <JsonNode :value="child" :path="[...path, key]" :selectors="selectors" :can-select="canSelect" :selection-note="selectionNote" :selected="selected" :navigation="navigation" :expansion="expansion" :preview-state="previewState" :show-copy="showCopy" :show-expand="showExpand" :show-focus="showFocus" :copy-value="copyValue" :copied-path="copiedPath" @focus="emit('focus', $event)" @page="emit('page',$event)" @toggle-children="emit('toggle-children',$event)" @select="(path, event) => emit('select', path, event)" />{{ range.start + index < count - 1 ? ',' : '' }}
       </span>
     </template>
     <span v-else class="item-index"> … {{ count.toLocaleString() }} {{ array ? 'items' : 'properties' }} </span>
@@ -132,6 +139,20 @@ watch([() => props.navigation, () => props.value], () => {
 </template>
 
 <style scoped>
+.copy-value {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  margin-inline: 0.25rem 0.1rem;
+  padding: 0.1rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #a0b5ac;
+}
+.copy-value:hover, .copy-value:focus-visible, .copy-value[title="Value copied"] {
+  color: #bcf2dc;
+  background: #355d49;
+}
 .focus-toggle svg, .children-icon { display:inline-block; vertical-align:middle; }
 .children-toggle[aria-pressed="true"] { background:#355d49; border-color:#bcf2dc; }.children-toggle:focus-visible { outline:2px solid #bcf2dc; outline-offset:2px; }.expansion-note { display:block; font:.72rem/1.4 system-ui,sans-serif; color:#c2ded3; white-space:normal; max-width:40rem; margin:.3rem 0; }
 
