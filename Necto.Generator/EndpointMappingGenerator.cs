@@ -89,7 +89,7 @@ public sealed partial class EndpointMappingGenerator : IIncrementalGenerator
             yield return new Field(propertyType, JsonName(property), name,
                 ValueKey(property), "", eachItem, path.Length > (eachItem ? 1 : 0) ? path : null,
                 type.Name + property.Name, type.ToDisplayString(), property.Name, ReadRelation(property), Attribute(property,"System.Text.Json.Serialization.JsonConverterAttribute") is not null);
-            if (IsTypedId(propertyType))
+            if (IsScalar(propertyType) || IsTypedId(propertyType))
                 continue;
             var item = propertyType is IArrayTypeSymbol { Rank: 1 } array
                 ? array.ElementType : EnumerableItem(propertyType);
@@ -213,7 +213,9 @@ public sealed partial class EndpointMappingGenerator : IIncrementalGenerator
     private static bool IsScalar(ITypeSymbol type) =>
         type.SpecialType is SpecialType.System_String or SpecialType.System_Byte or SpecialType.System_SByte
             or SpecialType.System_Int16 or SpecialType.System_UInt16 or SpecialType.System_Int32 or SpecialType.System_UInt32
-            or SpecialType.System_Int64 or SpecialType.System_UInt64 || type.ToDisplayString() == "System.Guid";
+            or SpecialType.System_Int64 or SpecialType.System_UInt64 or SpecialType.System_DateTime
+        || type.ToDisplayString() is "System.DateTimeOffset" or "System.DateOnly" or "System.TimeOnly"
+            or "System.TimeSpan" or "System.Guid";
 
     private static bool IsTypedId(ITypeSymbol type) =>
         type is INamedTypeSymbol { Arity: 0, TypeKind: TypeKind.Class or TypeKind.Struct }
@@ -328,6 +330,7 @@ public sealed partial class EndpointMappingGenerator : IIncrementalGenerator
                 {
 
             """);
+        var emittedMappings = new HashSet<string>(StringComparer.Ordinal);
         foreach (var producer in ordered)
         foreach (var source in producer.Response)
         foreach (var consumer in ordered)
@@ -342,8 +345,10 @@ public sealed partial class EndpointMappingGenerator : IIncrementalGenerator
                 + string.Join(", ", source.ObjectPath.Select(Literal)) + " } }";
             var targetPath = target.ObjectPath is null ? "" : " { ObjectPath = new string?[] { "
                 + string.Join(", ", target.ObjectPath.Select(Literal)) + " } }";
-            code.AppendLine($"        new(new ResponseValue({Literal(producer.Id)}, {(source.EachItem ? "true" : "false")}, {Literal(source.WireName)}){objectPath}, "
-                + $"new({Literal(consumer.Id)}, {Literal(target.Location)}, {Literal(target.WireName)}){targetPath}, {Literal(match)}, {Literal(suggestion)}) {{ Evidence = new({Literal(source.Type.ToDisplayString())}, {Literal(target.Type.ToDisplayString())}, {Literal(source.ConventionName)}, {Literal(target.ConventionName)}, {Literal(source.Key ?? target.Key)}) }},");
+            var mapping = $"        new(new ResponseValue({Literal(producer.Id)}, {(source.EachItem ? "true" : "false")}, {Literal(source.WireName)}){objectPath}, "
+                + $"new({Literal(consumer.Id)}, {Literal(target.Location)}, {Literal(target.WireName)}){targetPath}, {Literal(match)}, {Literal(suggestion)}) {{ Evidence = new({Literal(source.Type.ToDisplayString())}, {Literal(target.Type.ToDisplayString())}, {Literal(source.ConventionName)}, {Literal(target.ConventionName)}, {Literal(source.Key ?? target.Key)}) }},";
+            if (emittedMappings.Add(mapping))
+                code.AppendLine(mapping);
         }
         code.AppendLine("""
                 };
