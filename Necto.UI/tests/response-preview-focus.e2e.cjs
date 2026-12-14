@@ -53,4 +53,12 @@ run(async ({ p, assert }) => {
     const position = await next.boundingBox()
     assert.ok(Math.abs(position.x - bounds.x) < 1 && Math.abs(position.y - bounds.y) < 1)
   }
+  await query.fill('')
+  await p.getByLabel('Field to search', { exact: true }).fill('invoiceId')
+  await p.getByText(/30 matching locations/).waitFor()
+  const keyResult = p.getByRole('button', { name: 'Show match 2', exact: true })
+  await keyResult.getByText('invoiceId = 1', { exact: true }).waitFor()
+  await keyResult.click()
+  await preview.locator('[data-search-key="true"]').filter({ hasText: 'invoiceId' }).waitFor()
+
 })

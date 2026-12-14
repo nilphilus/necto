@@ -92,3 +92,12 @@ test('searching a field matches only its values, or lists all occurrences with n
   const keys = await searchPayload(payload, { field: 'name', query: '' })
   assert.deepEqual(keys.matches.map(match => match.path), [[0, 'name'], [2, 'name'], [3, 'name']])
 })
+
+test('key matches include a bounded preview of the value at each path', async () => {
+  const values = ['Horacy', 'Alicja', 0, false, null, '', { city: 'Gdańsk' }, [1, 2], 'x'.repeat(5000)]
+  const result = await search(values.map(name => ({ name })), { query: 'name', scope: 'keys' })
+  assert.deepEqual(result.matches.slice(0, -1).map(match => match.valuePreview), [
+    '"Horacy"', '"Alicja"', '0', 'false', 'null', '""', '{"city": "Gdańsk"}', '[1, 2]',
+  ])
+  assert.ok(result.matches.at(-1).valuePreview.length < 150)
+})
