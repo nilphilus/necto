@@ -34,6 +34,24 @@ const excerpt = (value, offset) => {
   return (start ? '…' : '') + value.slice(start, start + 140) + (value.length > start + 140 ? '…' : '')
 }
 
+// Keep suggestions cheap even for a large preview. Any field can still be entered manually.
+export function suggestedFields(document) {
+  const names = new Set()
+  let budget = 2000
+  function visit(value, depth) {
+    if (depth > 32 || value === null || typeof value !== 'object') return
+    const array = Array.isArray(value)
+    for (const key in value) {
+      if (!Object.hasOwn(value, key)) continue
+      if (budget-- <= 0 || names.size >= 100) return
+      if (!array && key.length <= MAX_QUERY_LENGTH) names.add(key)
+      visit(value[key], depth + 1)
+    }
+  }
+  visit(document, 0)
+  return [...names].sort()
+}
+
 // Walk the parsed JSON iteratively. Only the requested result window retains paths.
 export async function searchPayload(document, { query, scope = 'all', caseSensitive = false, exact = false, field = '',
   page = 1, size = SEARCH_PAGE_SIZE, knownTotal, shouldCancel = () => false,
@@ -43,7 +61,8 @@ export async function searchPayload(document, { query, scope = 'all', caseSensit
   size = Math.max(1, Math.min(100, Math.trunc(size) || SEARCH_PAGE_SIZE))
   page = Math.max(1, Math.trunc(Number(page)) || 1)
   if (knownTotal !== undefined) page = Math.min(page, Math.max(1, Math.ceil(knownTotal / size)))
-  if (!query.trim() || knownTotal === 0) return { matches: [], total: 0, page: 1, pages: 1, scanned: 0 }
+  if ((!query.trim() && !field) || knownTotal === 0) return { matches: [], total: 0, page: 1, pages: 1, scanned: 0 }
+  const fieldOnly = Boolean(field && !query.trim())
   const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const pattern = new RegExp(exact ? `^(?:${escaped})$` : escaped, caseSensitive ? 'u' : 'iu')
   const match = text => {
@@ -65,8 +84,9 @@ export async function searchPayload(document, { query, scope = 'all', caseSensit
       const scalar = frame.value === null || typeof frame.value !== 'object'
       const text = scalar ? typeof frame.value === 'string' ? frame.value : JSON.stringify(frame.value) : null
       const matchesField = !field || frame.key === field
-      const keyHit = matchesField && scope !== 'values' && frame.key !== null ? match(frame.key) : null
-      const valueHit = matchesField && scope !== 'keys' && text !== null ? match(text) : null
+      const keyHit = matchesField && frame.key !== null && (fieldOnly || (!field && scope !== 'values'))
+        ? fieldOnly ? { index: 0 } : match(frame.key) : null
+      const valueHit = matchesField && !fieldOnly && (field || scope !== 'keys') && text !== null ? match(text) : null
       if (keyHit || valueHit) {
         if (total >= start && total < end) matches.push({
           path: stack.slice(1).map(entry => entry.part),

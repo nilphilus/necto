@@ -13,7 +13,7 @@ export function usePayloadSearch(result, searchPath) {
   function notify() { for (const listener of listeners) listener() }
   function launch(page = 1) {
     clearTimeout(timer)
-    if (!query.value.trim()) { clearState(); disposeWorker(); notify(); return }
+    if (!query.value.trim() && !field.value) { clearState(); disposeWorker(); notify(); return }
     const id = ++requestId
     Object.assign(state, { pending: true, scanned: 0, error: '', cancelled: false })
     try {
@@ -43,7 +43,7 @@ export function usePayloadSearch(result, searchPath) {
     clearTimeout(timer); requestId++
     worker?.postMessage({ type: 'cancel' })
     clearState(); notify()
-    if (!query.value.trim()) { disposeWorker(); return }
+    if (!query.value.trim() && !field.value) { disposeWorker(); return }
     state.pending = true
     timer = setTimeout(() => launch(), 250)
   })
