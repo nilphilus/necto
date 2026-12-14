@@ -270,10 +270,21 @@ async function reveal(match, scroll = true) {
   await nextTick()
   await nextTick()
   if (!scroll || id !== navigationId) return
+  const viewport = preview.value
   const element =
-    preview.value?.querySelector('[data-search-match="true"], [data-search-key="true"]') ??
-    preview.value?.querySelector('[data-search-target="true"]')
-  element?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+    viewport?.querySelector('[data-search-match="true"], [data-search-key="true"]') ??
+    viewport?.querySelector('[data-search-target="true"]')
+  if (!element) return
+
+  // Keep the surrounding page and the Find controls in place.
+  const bounds = viewport.getBoundingClientRect()
+  const target = element.getBoundingClientRect()
+  const top = viewport.scrollTop + target.top - bounds.top - (viewport.clientHeight - target.height) / 2
+  const leftEdge = bounds.left + viewport.clientLeft
+  const rightEdge = leftEdge + viewport.clientWidth
+  const left = target.left < leftEdge || target.right > rightEdge
+    ? viewport.scrollLeft + target.left - leftEdge : viewport.scrollLeft
+  viewport.scrollTo({ top, left, behavior: 'instant' })
 }
 function selectPath(path, event) {
   if (path && props.canSelect && !props.canSelect(path)) return
@@ -501,6 +512,7 @@ function closeDetails(event) {
       v-show="searchOpen"
       :id="searchId"
       ref="finderPanel"
+      class="finder-panel"
       @keydown.esc.stop.prevent="toggleSearch(false)"
     >
       <PayloadSearch
@@ -860,6 +872,11 @@ pre {
   background: #182420;
   border-radius: 0.45rem;
   padding: 0.4rem;
+}
+.finder-panel {
+  position: sticky;
+  top: 0;
+  z-index: 4;
 }
 .response-preview > .preview-toolbar:first-child {
   position: sticky;

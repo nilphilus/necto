@@ -42,4 +42,15 @@ run(async ({ p, assert }) => {
   await crumbs.waitFor({ state: 'hidden' })
   await p.getByText(/1 matching locations/).waitFor()
   await focus(['invoices']).waitFor()
+  await query.fill('ABC')
+  await p.getByText(/30 matching locations/).waitFor()
+  const next = p.getByRole('button', { name: 'Next match' })
+  await next.scrollIntoViewIfNeeded()
+  const bounds = await next.boundingBox()
+  for (let match = 2; match <= 4; match++) {
+    await p.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+    await p.getByText(new RegExp(`Match ${match} of 30`)).waitFor()
+    const position = await next.boundingBox()
+    assert.ok(Math.abs(position.x - bounds.x) < 1 && Math.abs(position.y - bounds.y) < 1)
+  }
 })

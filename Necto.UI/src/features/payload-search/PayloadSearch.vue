@@ -58,12 +58,12 @@ function select(row, index, event) { emit('select', row.owner, event); reveal(in
         </datalist>
       </label>
       <label class="query"><span class="sr-only">Search JSON</span><input v-model="query" type="search" :maxlength="MAX_QUERY_LENGTH" :placeholder="field ? 'Find a value…' : focused ? 'Find in focused branch…' : 'Find in response…'" autocomplete="off" @keydown.shift.enter.prevent="state.total && next(-1)"></label>
-      <span v-if="state.total && !state.pending" class="match-count">{{ current.toLocaleString() }}/{{ state.total.toLocaleString() }}</span>
-      <button type="button" class="secondary" aria-label="Previous match" :disabled="state.pending || !state.total || current <= 1" @click="next(-1)">↑</button>
-      <button type="button" class="secondary" aria-label="Next match" :disabled="state.pending || !state.total || current >= state.total" @click="next(1)">↓</button>
       <button type="button" class="secondary" :aria-expanded="optionsOpen" @click="optionsOpen = !optionsOpen">Options</button>
-      <button v-if="state.pending" type="button" class="secondary" @click="finder.stop">Cancel search</button>
       <button v-if="query" type="button" class="secondary" aria-label="Clear search" @click="query = ''">×</button>
+      <div class="search-navigation">
+        <button type="button" class="secondary" aria-label="Previous match" :disabled="state.pending || !state.total || current <= 1" @click="next(-1)">↑</button>
+        <button type="button" class="secondary" aria-label="Next match" :disabled="state.pending || !state.total || current >= state.total" @click="next(1)">↓</button>
+      </div>
     </form>
     <p v-if="focused" class="search-status muted">Searching this branch only. Other matches may exist elsewhere in the response.</p>
     <div v-if="optionsOpen" class="search-options">
@@ -77,6 +77,7 @@ function select(row, index, event) { emit('select', row.owner, event); reveal(in
       <template v-else-if="(query.trim() || field) && !state.error">{{ focused ? 'No matches in this branch.' : 'No matches in this response.' }}</template>
       <template v-else>All pages and nested objects · Enter: next match · Shift+Enter: previous</template>
     </p>
+    <button v-if="state.pending" type="button" class="secondary" @click="finder.stop">Cancel search</button>
     <p v-if="state.error" class="error" role="alert">{{ state.error }}</p>
     <div v-if="state.matches.length && !state.pending" class="current-match">
       <code :title="pathLabel(state.matches[active].path)">{{ pathLabel(state.matches[active].path) }}</code>
@@ -95,11 +96,11 @@ function select(row, index, event) { emit('select', row.owner, event); reveal(in
   </section>
 </template>
 <style scoped>
-.payload-search { position: sticky; top: 0; z-index: 1; padding: .45rem; margin-bottom: .5rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--surface); font-size: .75rem; }
+.payload-search { padding: .45rem; margin-bottom: .5rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--surface); font-size: .75rem; }
 .search-bar, .search-options, .current-match { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }.query { flex: 1 1 10rem; min-width: 0; }.query input { width: 100%; min-width: 0; padding: .35rem .5rem; }
 .field-picker { flex: 0 1 9rem; min-width: 6rem; }
 .field-picker input { width: 100%; padding: .35rem .5rem; }
-button { padding: .3rem .45rem; font-size: .72rem; }.match-count { font-variant-numeric: tabular-nums; }.search-options { padding: .5rem 0; }.search-options label { display: flex; align-items: center; gap: .25rem; }.search-options select { padding: .25rem; font-size: .75rem; }
+button { padding: .3rem .45rem; font-size: .72rem; }.search-navigation { display: flex; gap: .3rem; margin-inline-start: auto; }.search-options { padding: .5rem 0; }.search-options label { display: flex; align-items: center; gap: .25rem; }.search-options select { padding: .25rem; font-size: .75rem; }
 .search-status { margin: .3rem 0 0; font-size: .7rem; }.error { margin: .3rem 0; overflow-wrap: anywhere; }.current-match { margin-top: .3rem; }.current-match > code { flex: 1 1 10rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent); font-size: .7rem; }
 .search-results { max-height: 14rem; overflow: auto; margin: .4rem 0; padding-left: 1.4rem; }.search-results li { padding: .3rem; border-radius: .3rem; }.search-results li.active { background: var(--accent-soft); }.match { display: grid; text-align: left; width: 100%; gap: .15rem; }.match code, .match span { overflow-wrap: anywhere; white-space: pre-wrap; }.match small { color: var(--muted); }.search-pager { padding: .15rem .5rem; border-radius: .35rem; background: #182420; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
