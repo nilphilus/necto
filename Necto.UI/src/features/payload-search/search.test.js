@@ -84,3 +84,11 @@ test('related-field search does not select an unrelated value at the same number
  assert.deepEqual(last.matches[0].path,[1,'id'])
  assert.equal((await search(data,{query:'1042',scope:'values'})).total,2)
 })
+
+test('searching a field matches only its values, or lists all occurrences with no search term', async () => {
+  const payload = [{ name: 'Horacy' }, { alias: 'Horacy' }, { name: 'Alicja' }, { name: 'Horacy' }]
+  const values = await searchPayload(payload, { field: 'name', query: 'Horacy', scope: 'keys' })
+  assert.deepEqual(values.matches.map(match => match.path), [[0, 'name'], [3, 'name']])
+  const keys = await searchPayload(payload, { field: 'name', query: '' })
+  assert.deepEqual(keys.matches.map(match => match.path), [[0, 'name'], [2, 'name'], [3, 'name']])
+})
