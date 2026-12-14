@@ -34,6 +34,29 @@ const excerpt = (value, offset) => {
   return (start ? '…' : '') + value.slice(start, start + 140) + (value.length > start + 140 ? '…' : '')
 }
 
+function resultValue(value, depth = 0) {
+  if (typeof value === 'string') {
+    return JSON.stringify(value.slice(0, 100)) + (value.length > 100 ? '…' : '')
+  }
+  if (value === null || typeof value !== 'object') return JSON.stringify(value)
+
+  const array = Array.isArray(value)
+  const [open, close] = array ? ['[', ']'] : ['{', '}']
+  if (depth) return open + '…' + close
+
+  const parts = []
+  for (const key in value) {
+    if (!Object.hasOwn(value, key)) continue
+    if (parts.length === 3) {
+      parts.push('…')
+      break
+    }
+    const label = array ? '' : resultValue(key) + ': '
+    parts.push(label + resultValue(value[key], depth + 1))
+  }
+  return open + excerpt(parts.join(', '), 0) + close
+}
+
 // Keep suggestions cheap even for a large preview. Any field can still be entered manually.
 export function suggestedFields(document) {
   const names = new Set()
@@ -92,6 +115,7 @@ export async function searchPayload(document, { query, scope = 'all', caseSensit
           path: stack.slice(1).map(entry => entry.part),
           kind: keyHit && valueHit ? 'key and value' : keyHit ? 'key' : 'value',
           offset: valueHit?.index ?? 0, length: valueHit?.[0].length ?? 0,
+          ...(keyHit ? { key: excerpt(frame.key, keyHit.index), valuePreview: resultValue(frame.value) } : {}),
           snippet: excerpt(valueHit ? text : frame.key, valueHit?.index ?? keyHit.index),
         })
         total++

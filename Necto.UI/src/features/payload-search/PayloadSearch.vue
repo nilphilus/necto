@@ -87,7 +87,14 @@ function select(row, index, event) { emit('select', row.owner, event); reveal(in
     <template v-if="resultsOpen && state.matches.length && !state.pending">
       <ol class="search-results" :start="range.start + 1" aria-label="Response search results">
         <li v-for="(row, index) in rows" :key="JSON.stringify(row.path)" :class="{ active: active === index }">
-          <button type="button" class="match" :aria-current="active === index ? 'true' : undefined" :aria-label="'Show match ' + (range.start + index + 1)" @click="reveal(index)"><code>{{ pathLabel(row.path) }}</code><span>{{ row.snippet }}</span><small>{{ row.kind }}</small></button>
+          <button type="button" class="match" :aria-current="active === index ? 'true' : undefined"
+            :aria-describedby="row.key !== undefined ? fieldListId + '-value-' + index : undefined"
+            :aria-label="'Show match ' + (range.start + index + 1)" @click="reveal(index)">
+            <code v-if="row.key !== undefined" :id="fieldListId + '-value-' + index" class="match-value">{{ row.key }} = {{ row.valuePreview }}</code>
+            <code>{{ pathLabel(row.path) }}</code>
+            <span v-if="row.key === undefined">{{ row.snippet }}</span>
+            <small>{{ row.kind }}</small>
+          </button>
           <button v-if="row.owner !== null" type="button" class="secondary" :aria-label="'Select mapped object for match ' + (range.start + index + 1)" @click="select(row, index, $event)">Select object</button>
         </li>
       </ol>
@@ -102,6 +109,6 @@ function select(row, index, event) { emit('select', row.owner, event); reveal(in
 .field-picker input { width: 100%; padding: .35rem .5rem; }
 button { padding: .3rem .45rem; font-size: .72rem; }.search-navigation { display: flex; gap: .3rem; margin-inline-start: auto; }.search-options { padding: .5rem 0; }.search-options label { display: flex; align-items: center; gap: .25rem; }.search-options select { padding: .25rem; font-size: .75rem; }
 .search-status { margin: .3rem 0 0; font-size: .7rem; }.error { margin: .3rem 0; overflow-wrap: anywhere; }.current-match { margin-top: .3rem; }.current-match > code { flex: 1 1 10rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent); font-size: .7rem; }
-.search-results { max-height: 14rem; overflow: auto; margin: .4rem 0; padding-left: 1.4rem; }.search-results li { padding: .3rem; border-radius: .3rem; }.search-results li.active { background: var(--accent-soft); }.match { display: grid; text-align: left; width: 100%; gap: .15rem; }.match code, .match span { overflow-wrap: anywhere; white-space: pre-wrap; }.match small { color: var(--muted); }.search-pager { padding: .15rem .5rem; border-radius: .35rem; background: #182420; }
+.search-results { max-height: 14rem; overflow: auto; margin: .4rem 0; padding-left: 1.4rem; }.search-results li { padding: .3rem; border-radius: .3rem; }.search-results li.active { background: var(--accent-soft); }.match { display: grid; text-align: left; width: 100%; gap: .15rem; }.match code, .match span { overflow-wrap: anywhere; white-space: pre-wrap; }.match-value { color: var(--accent); font-weight: 600; }.match small { color: var(--muted); }.search-pager { padding: .15rem .5rem; border-radius: .35rem; background: #182420; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>
