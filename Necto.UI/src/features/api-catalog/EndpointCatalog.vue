@@ -175,11 +175,32 @@ function toggleGroup(name) {
 .compact .catalog-operation { padding-block: .2rem; min-height: 24px; }
 .compact .group-label { padding-block: .25rem; }
 .catalog-operation-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .4rem; }
-.catalog-method { color: var(--accent); font-size: .625rem; line-height: 1.15; font-weight: 700; }
-.catalog-method[data-method="POST"] { color: light-dark(#18507d, #9dcfff); }
-.catalog-method[data-method="PUT"], .catalog-method[data-method="PATCH"] { color: light-dark(#755018, #ffd08a); }
-.catalog-method[data-method="DELETE"] { color: light-dark(#8f2225, #ffaeb1); }
-.catalog-operation.deprecated, .catalog-operation.deprecated .catalog-method, .deprecated-label { color: var(--muted); }
+.catalog-method {
+  padding-inline: .25rem;
+  border-radius: .2rem;
+  background: light-dark(#caeadb, #214b3a);
+  color: light-dark(#14553e, #a9e3ca);
+  font-size: .625rem;
+  line-height: 1.15;
+  font-weight: 700;
+}
+.catalog-method[data-method="POST"] {
+  background: light-dark(#d8e9fa, #223e59);
+  color: light-dark(#18507d, #9dcfff);
+}
+.catalog-method[data-method="PUT"], .catalog-method[data-method="PATCH"] {
+  background: light-dark(#f7e7c2, #493719);
+  color: light-dark(#755018, #ffd08a);
+}
+.catalog-method[data-method="DELETE"] {
+  background: light-dark(#f9dadd, #50282d);
+  color: light-dark(#8f2225, #ffaeb1);
+}
+.catalog-operation.deprecated, .deprecated-label { color: var(--muted); }
+.catalog-operation.deprecated .catalog-method {
+  background: var(--line);
+  color: var(--muted);
+}
 .deprecated-label { font-size: .625rem; line-height: 1.15; }
 .catalog-operation strong { font-weight: 550; }
 .catalog-operation[aria-current] { background: var(--accent-soft); box-shadow: inset 2px 0 var(--accent); }
