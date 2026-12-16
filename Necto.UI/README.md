@@ -368,3 +368,15 @@ the intended origins. Necto retries protected metadata and applies authenticatio
 to normal, related and scenario requests. Credentials are memory-only and traces
 redact managed secrets. See the [authentication guide](https://github.com/nilphilus/necto/blob/main/docs/authentication/README.md)
 for protected-document hosting, security requirements, PKCE and session behavior.
+
+### Environment and instance title
+
+Set either label on the UI registration to display it under the Necto name.
+
+```csharp
+app.UseNectoUI(environment: "PROD", title: "Acme");
+```
+
+`MapNectoUI` and the overloads with multiple OpenAPI documents accept the same
+parameters. DEV, STG and PROD have fixed colors, with a neutral color for other
+environments. The title gets a stable color derived from its text.

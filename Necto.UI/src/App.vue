@@ -1,6 +1,7 @@
 <script setup>
 import brandMark from '../../docs/landing-page/assets/mark.svg?inline'
 import AppearanceSettings from './features/appearance/AppearanceSettings.vue'
+import { environmentHue, titleHue } from './features/appearance/subtitleHue.js'
 import { appearanceKey, useAppearance } from './features/appearance/useAppearance.js'
 import { registerWorkspaceApis } from './features/authentication/registerWorkspaceApis.js'
 import { useScenarioFolder } from './features/scenario-folder/useScenarioFolder.js'
@@ -742,6 +743,13 @@ function undoRemoveScenario() {
   try { scenarioStore.undoRemove() }
   catch (cause) { scenarioError.value = cause.message }
 }
+const instanceTitle = computed(() => typeof configuration.value?.title === 'string'
+  ? configuration.value.title.trim() : '')
+const environmentLabel = computed(() => typeof configuration.value?.environment === 'string'
+  ? configuration.value.environment.trim() : '')
+const titleStyle = computed(() => ({ '--subtitle-hue': titleHue(instanceTitle.value) }))
+const environmentStyle = computed(() => ({ '--subtitle-hue': environmentHue(environmentLabel.value) }))
+
 function removeScenario(id) {
   try { scenarioStore.remove(id) }
   catch (cause) { scenarioError.value = cause.message }
@@ -750,11 +758,19 @@ function removeScenario(id) {
 </script>
 
 <template>
-  <div class="brand-track" :inert="settingsOpen">
+  <div class="brand-track" :class="{ 'has-subtitle': instanceTitle || environmentLabel }" :inert="settingsOpen">
     <div class="brand-stamp">
       <button type="button" class="brand-button" @click="clickBrandStamp">
         <img class="brand-mark" :src="brandMark" alt="" width="26" height="26">
-        <span>Necto</span>
+        <span class="brand-label">
+          <span>Necto</span>
+          <span v-if="instanceTitle || environmentLabel" class="brand-labels">
+            <span v-if="environmentLabel" class="brand-subtitle brand-environment"
+              :style="environmentStyle" :title="environmentLabel">{{ environmentLabel }}</span>
+            <span v-if="instanceTitle" class="brand-subtitle brand-instance-title"
+              :style="titleStyle" :title="instanceTitle"><span>{{ instanceTitle }}</span></span>
+          </span>
+        </span>
       </button>
       <NectoSkeleton v-if="skeletonWalking" @finish="skeletonWalking = false" />
     </div>
@@ -1411,6 +1427,48 @@ body { margin: 0; background: light-dark(#eef2ee, #101a16); }
   font-size: .88rem;
   font-weight: 750;
 }
+.brand-label { display: flex; align-items: center; gap: .35rem; min-width: 0; text-align: left; }
+.brand-labels { display: flex; max-width: 7rem; border-radius: .4rem; overflow: hidden; }
+.brand-environment { flex-shrink: 0; max-width: 60%; }
+.brand-environment:only-child { max-width: 100%; }
+.brand-subtitle {
+  min-width: 0;
+  padding-inline: .25rem;
+  border-radius: .25rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: .7rem;
+  line-height: 1.05rem;
+  --subtitle-background: light-dark(hsl(var(--subtitle-hue) 65% 91%), hsl(var(--subtitle-hue) 35% 22%));
+  background: var(--subtitle-background);
+  color: light-dark(hsl(var(--subtitle-hue) 64% 22%), hsl(var(--subtitle-hue) 80% 87%));
+}
+.brand-labels:has(.brand-environment + .brand-instance-title) {
+  position: relative;
+}
+.brand-environment:has(+ .brand-instance-title) {
+  padding-inline-end: .6rem;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+.brand-environment + .brand-instance-title {
+  overflow: visible;
+  position: relative;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+.brand-environment + .brand-instance-title::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 100%;
+  width: .32rem;
+  pointer-events: none;
+  background: radial-gradient(ellipse 100% 50% at right center, var(--subtitle-background) 75%, transparent 100%);
+}
+.brand-instance-title > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.has-subtitle + .app .hero { padding-inline-start: 13.75rem; }
 .brand-button:hover { background: var(--surface); }
 .brand-mark { display: block; width: 1.65rem; height: 1.65rem; flex: none; }
 .api-title small { padding: .125rem .375rem; border: 1px solid var(--line); border-radius: .375rem; color: var(--muted); font-size: .72rem; }
@@ -1588,6 +1646,8 @@ input:not([type="checkbox"]), select, textarea {
   .hero h1 { font-size: .7rem; line-height: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hero .api-title small { display: none; }
   .hero .settings-icon { grid-column: 2; grid-row: 1 / 3; min-height: 44px; width: 44px; align-self: center; }
+  .has-subtitle + .app .hero { padding-inline-start: 10.75rem; }
+  .brand-labels { max-width: 4.3rem; }
   .brand-stamp { top: .8rem; left: .5rem; }
 
   .app { height: auto; min-height: calc(100dvh - 2 * var(--app-gutter)); }
