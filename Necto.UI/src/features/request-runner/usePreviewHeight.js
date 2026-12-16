@@ -18,10 +18,12 @@ export function usePreviewHeight() {
     if (!element) return
     const surface = [...element.querySelectorAll('.json-preview, .xml-tree, .raw-preview pre, .table-scroll')].find(node => node.getClientRects().length)
     if (!surface) return
-    const rect = surface.getBoundingClientRect(), bounds = panel?.getBoundingClientRect()
+    const fullscreen = document.fullscreenElement === element
+    const rect = surface.getBoundingClientRect()
+    const bounds = (fullscreen ? element : panel)?.getBoundingClientRect()
     const height = availablePreviewHeight({ top: rect.top, panelTop: bounds?.top, panelBottom: bounds?.bottom,
       viewportHeight: window.visualViewport?.height ?? window.innerHeight,
-      toolbarHeight: Math.max(0, rect.top - (element.closest('.response-pane') ?? element).getBoundingClientRect().top) })
+      toolbarHeight: Math.max(0, rect.top - (fullscreen ? element : element.closest('.response-pane') ?? element).getBoundingClientRect().top) })
     const value = `${height}px`
     if (element.style.getPropertyValue('--preview-height') !== value) element.style.setProperty('--preview-height', value)
   }

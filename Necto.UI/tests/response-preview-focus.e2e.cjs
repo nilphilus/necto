@@ -1,6 +1,6 @@
 const { run } = require('./qa-fixture.cjs')
 
-run(async ({ p, assert }) => {
+run(async ({ p, assert, shot }) => {
   await p.route('**/customer', route => route.fulfill({
     json: { outside: 'outside-only', invoices: Array.from({ length: 30 }, (_, invoiceId) => ({
       invoiceId,
@@ -60,5 +60,15 @@ run(async ({ p, assert }) => {
   await keyResult.getByText('invoiceId = 1', { exact: true }).waitFor()
   await keyResult.click()
   await preview.locator('[data-search-key="true"]').filter({ hasText: 'invoiceId' }).waitFor()
+
+  await p.getByRole('button', { name: 'Open fullscreen', exact: true }).click()
+  const fullscreen = p.locator('.response-preview:fullscreen')
+  await fullscreen.waitFor()
+  await fullscreen.getByRole('button', { name: 'Show match 2', exact: true }).waitFor()
+  assert.equal(await fullscreen.getByLabel('Field to search', { exact: true }).inputValue(), 'invoiceId')
+  await shot()
+  await fullscreen.getByRole('button', { name: 'Exit fullscreen', exact: true }).click()
+  await fullscreen.waitFor({ state: 'detached' })
+  await p.getByRole('button', { name: 'Show match 2', exact: true }).waitFor()
 
 })

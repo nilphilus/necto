@@ -173,6 +173,27 @@ function resetTreeState() {
 }
 const schedulePreviewHeight = usePreviewHeight()
 watch([raw, table, textPage, focusPath], () => nextTick(schedulePreviewHeight))
+const responsePanel = ref(null)
+const fullscreen = ref(false)
+const fullscreenError = ref('')
+const fullscreenAvailable = document.fullscreenEnabled
+const fullscreenLabel = computed(() => fullscreen.value ? 'Exit fullscreen' : 'Open fullscreen')
+
+function syncFullscreen(event) {
+  if (event.target !== responsePanel.value) return
+  fullscreen.value = document.fullscreenElement === responsePanel.value
+  schedulePreviewHeight()
+}
+
+async function toggleFullscreen() {
+  fullscreenError.value = ''
+  try {
+    if (document.fullscreenElement === responsePanel.value) await document.exitFullscreen()
+    else await responsePanel.value.requestFullscreen()
+  } catch {
+    fullscreenError.value = fullscreen.value ? 'Could not exit fullscreen.' : 'Could not open fullscreen.'
+  }
+}
 watch(focusPath, () => {
   const list = breadcrumbList.value
   if (list) list.scrollLeft = list.scrollWidth
@@ -372,7 +393,8 @@ function closeDetails(event) {
 </script>
 
 <template>
-  <div class="response-preview" @keydown.ctrl.f="handleFind" @keydown.meta.f="handleFind">
+  <div ref="responsePanel" class="response-preview" @fullscreenchange="syncFullscreen"
+    @keydown.ctrl.f="handleFind" @keydown.meta.f="handleFind">
     <div class="preview-toolbar" aria-label="Response tools">
       <h3>
         {{
@@ -499,7 +521,14 @@ function closeDetails(event) {
         </button>
       </div>
       <span class="copy-status" :class="{ 'copy-error': copyStatus && !copiedPath }" role="status">{{ copyStatus }}</span>
+      <button v-if="fullscreenAvailable" type="button" class="fullscreen-button"
+        :aria-label="fullscreenLabel" :title="fullscreen ? 'Exit fullscreen (Esc)' : fullscreenLabel"
+        @click="toggleFullscreen">
+        <PreviewIcon :name="fullscreen ? 'exit-fullscreen' : 'fullscreen'" />
+        <span v-if="fullscreen">Exit fullscreen</span>
+      </button>
     </div>
+    <p v-if="fullscreenError" role="status">{{ fullscreenError }}</p>
     <div v-if="result.selectedPath" class="selection-toolbar">
       <span role="status" class="selection-label">{{ selectionNote || selectionLabel(operation, result) }}</span>
       <details class="selection-path">
@@ -884,5 +913,19 @@ pre {
   z-index: 3;
   background: var(--subtle);
   padding-block: 0.2rem;
+}
+.response-preview:fullscreen {
+  box-sizing: border-box;
+  padding: clamp(0.5rem, 2vw, 1rem);
+  overflow: auto;
+  background: var(--subtle);
+}
+.preview-toolbar .fullscreen-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: 1.65rem;
+  min-height: 1.65rem;
 }
 </style>
