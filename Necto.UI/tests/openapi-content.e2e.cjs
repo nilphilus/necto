@@ -129,6 +129,8 @@ const document = {
         openApiUrl: base + '/openapi.json',
         endpointMappingsUrl: base + '/mappings',
         apiBaseUrl: base,
+        environment: 'PROD',
+        title: 'Acme',
       })
     if (url.pathname === '/openapi.json') return json(document)
     if (url.pathname === '/mappings')
@@ -215,6 +217,13 @@ const document = {
   )
   await p.addInitScript(() => localStorage.setItem('necto:catalog-width', '250'))
   await p.goto(base)
+  const subtitle = p.locator('.brand-environment', { hasText: 'PROD' })
+  await subtitle.waitFor()
+  assert.equal(await subtitle.evaluate(element => element.style.getPropertyValue('--subtitle-hue')), '350')
+  const instanceTitle = p.locator('.brand-instance-title', { hasText: 'Acme' })
+  await instanceTitle.waitFor()
+  assert.notEqual(await instanceTitle.evaluate(element => element.style.getPropertyValue('--subtitle-hue')), '350')
+  await shot('necto-subtitle')
   assert.ok(
     await p.locator('.hero').evaluate((el) => el.getBoundingClientRect().height <= 76),
     'desktop header should stay compact'

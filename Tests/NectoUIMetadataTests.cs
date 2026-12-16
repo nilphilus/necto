@@ -46,6 +46,29 @@ public sealed class NectoUIMetadataTests
     }
 
     [Theory]
+    [InlineData(false, "  Acme  ", "  PROD ", "Acme", "PROD")]
+    [InlineData(true, "Northwind", null, "Northwind", null)]
+    [InlineData(true, null, "DEV", null, "DEV")]
+    [InlineData(false, "  ", " ", null, null)]
+    public async Task UiConfigurationExposesOptionalHeaderLabels(bool withDocuments, string? title, string? environment, string? expectedTitle, string? expectedEnvironment)
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        await using var app = builder.Build();
+        if (withDocuments)
+            app.UseNectoUI(new Dictionary<string, string> { ["Public"] = "/openapi/public.json" }, title: title, environment: environment);
+        else
+            app.MapNectoUI(title: title, environment: environment);
+        await app.StartAsync();
+
+        using var client = app.GetTestClient();
+        var configuration = await client.GetFromJsonAsync<JsonObject>("/necto/configuration");
+        Assert.NotNull(configuration);
+        Assert.Equal(expectedTitle, configuration["title"]?.GetValue<string>());
+        Assert.Equal(expectedEnvironment, configuration["environment"]?.GetValue<string>());
+    }
+
+    [Theory]
     [InlineData("automatic")]
     [InlineData("manual-before")]
     [InlineData("manual-after")]

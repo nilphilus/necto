@@ -23,14 +23,18 @@ public static class NectoUIApplicationExtensions
     /// <param name="agentPath">Optional path registered using MapNectoAgent.</param>
     /// <param name="endpointMappingsPath">Overrides discovery of a single registered Necto mappings route.</param>
     /// <param name="metadataAttribute">Optional metadata for the UI and registered Necto metadata routes.</param>
+    /// <param name="title">Optional tenant or instance title shown in the Necto header.</param>
+    /// <param name="environment">Optional deployment environment shown in the Necto header.</param>
     public static WebApplication UseNectoUI(
         this WebApplication app,
         string routePrefix = "/necto",
         string openApiPath = "/openapi/v1.json",
         string? endpointMappingsPath = null,
         string? agentPath = null,
-        Attribute? metadataAttribute = null)
-        => UseNectoUICore(app, routePrefix, openApiPath, endpointMappingsPath, agentPath, metadataAttribute, null);
+        Attribute? metadataAttribute = null,
+        string? title = null,
+        string? environment = null)
+        => UseNectoUICore(app, routePrefix, openApiPath, endpointMappingsPath, agentPath, metadataAttribute, null, title, environment);
 
     /// <summary>Serves the embedded UI with a selector for the configured OpenAPI documents.</summary>
     public static WebApplication UseNectoUI(
@@ -40,8 +44,10 @@ public static class NectoUIApplicationExtensions
         string openApiPath = "/openapi/v1.json",
         string? endpointMappingsPath = null,
         string? agentPath = null,
-        Attribute? metadataAttribute = null)
-        => UseNectoUICore(app, routePrefix, openApiPath, endpointMappingsPath, agentPath, metadataAttribute, openApiDocuments);
+        Attribute? metadataAttribute = null,
+        string? title = null,
+        string? environment = null)
+        => UseNectoUICore(app, routePrefix, openApiPath, endpointMappingsPath, agentPath, metadataAttribute, openApiDocuments, title, environment);
 
     private static WebApplication UseNectoUICore(
         WebApplication app,
@@ -50,7 +56,9 @@ public static class NectoUIApplicationExtensions
         string? endpointMappingsPath,
         string? agentPath,
         Attribute? metadataAttribute,
-        IReadOnlyDictionary<string, string>? openApiDocuments)
+        IReadOnlyDictionary<string, string>? openApiDocuments,
+        string? title,
+        string? environment)
     {
         if ((endpointMappingsPath is null && !EndpointMappingsMetadata.HasMappings(app.Services)) ||
             !NectoGeneratedMetadata.HasEntityCatalog(app.Services))
@@ -62,7 +70,7 @@ public static class NectoUIApplicationExtensions
             if (!NectoGeneratedMetadata.HasEntityCatalog(app.Services))
                 generated?.MapEntityCatalog(app);
         }
-        var ui = MapNectoUICore(app, routePrefix, openApiPath, endpointMappingsPath, agentPath, openApiDocuments);
+        var ui = MapNectoUICore(app, routePrefix, openApiPath, endpointMappingsPath, agentPath, openApiDocuments, title, environment);
         NectoEntityNames.Register(app, openApiPath);
         if (openApiDocuments is not null)
         {
@@ -84,13 +92,17 @@ public static class NectoUIApplicationExtensions
     /// <param name="openApiPath">The default OpenAPI JSON path, relative to the application's path base.</param>
     /// <param name="endpointMappingsPath">Overrides discovery of a single registered Necto mappings route.</param>
     /// <param name="agentPath">Optional path registered using MapNectoAgent.</param>
+    /// <param name="title">Optional tenant or instance title shown in the Necto header.</param>
+    /// <param name="environment">Optional deployment environment shown in the Necto header.</param>
     public static RouteGroupBuilder MapNectoUI(
         this WebApplication app,
         string routePrefix = "/necto",
         string openApiPath = "/openapi/v1.json",
         string? endpointMappingsPath = null,
-        string? agentPath = null)
-        => MapNectoUICore(app, routePrefix, openApiPath, endpointMappingsPath, agentPath, null);
+        string? agentPath = null,
+        string? title = null,
+        string? environment = null)
+        => MapNectoUICore(app, routePrefix, openApiPath, endpointMappingsPath, agentPath, null, title, environment);
 
     /// <summary>Maps the embedded UI with a selector for the configured OpenAPI documents.</summary>
     public static RouteGroupBuilder MapNectoUI(
@@ -99,8 +111,10 @@ public static class NectoUIApplicationExtensions
         string routePrefix = "/necto",
         string openApiPath = "/openapi/v1.json",
         string? endpointMappingsPath = null,
-        string? agentPath = null)
-        => MapNectoUICore(app, routePrefix, openApiPath, endpointMappingsPath, agentPath, openApiDocuments);
+        string? agentPath = null,
+        string? title = null,
+        string? environment = null)
+        => MapNectoUICore(app, routePrefix, openApiPath, endpointMappingsPath, agentPath, openApiDocuments, title, environment);
 
     private static RouteGroupBuilder MapNectoUICore(
         WebApplication app,
@@ -108,7 +122,9 @@ public static class NectoUIApplicationExtensions
         string openApiPath,
         string? endpointMappingsPath,
         string? agentPath,
-        IReadOnlyDictionary<string, string>? openApiDocuments)
+        IReadOnlyDictionary<string, string>? openApiDocuments,
+        string? title,
+        string? environment)
     {
         ArgumentNullException.ThrowIfNull(app);
         ValidatePath(routePrefix, nameof(routePrefix));
@@ -124,6 +140,8 @@ public static class NectoUIApplicationExtensions
             throw new ArgumentException("The UI requires a non-root route prefix.", nameof(routePrefix));
         }
 
+        var titleLabel = title?.Trim();
+        var environmentLabel = environment?.Trim();
         var openApi = new PathString(openApiPath);
         var documents = openApiDocuments?.Select(document =>
         {
@@ -158,6 +176,10 @@ public static class NectoUIApplicationExtensions
                 ["openApiUrl"] = context.Request.PathBase.Add(openApi).ToUriComponent(),
                 ["apiBaseUrl"] = context.Request.PathBase.ToUriComponent() + "/"
             };
+            if (!string.IsNullOrEmpty(titleLabel))
+                configuration["title"] = titleLabel;
+            if (!string.IsNullOrEmpty(environmentLabel))
+                configuration["environment"] = environmentLabel;
             foreach (var item in NectoGeneratedMetadata.Discover(dataSources, context.Request.PathBase)) configuration[item.Key] = item.Value;
             if (documents?.Length > 0)
                 configuration["openApiDocuments"] = documents.Select(document => new
