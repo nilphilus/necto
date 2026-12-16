@@ -155,13 +155,14 @@ const breadcrumbs = computed(() => [
   })),
 ])
 async function focusNode(path) {
-  if (preview.value) scrollPositions.set(JSON.stringify(focusPath.value), preview.value.scrollTop)
+  if (preview.value && !table.value) scrollPositions.set(JSON.stringify(focusPath.value), preview.value.scrollTop)
   navigationId++
   navigation.value = null
   searchPath.value = path
   focusPath.value = path
+  if (table.value && !tableAvailable.value) table.value = false
   await nextTick()
-  if (!preview.value) return
+  if (!preview.value || table.value) return
   preview.value.scrollTop = scrollPositions.get(JSON.stringify(path)) ?? 0
   preview.value.focus({ preventScroll: true })
 }
@@ -555,7 +556,7 @@ function closeDetails(event) {
         @select="selectPath"
       />
     </div>
-    <nav v-if="focusPath.length && !raw && !table" class="preview-toolbar focus-path" aria-label="Response focus">
+    <nav v-if="focusPath.length && !raw" class="preview-toolbar focus-path" aria-label="Response focus">
       <button type="button" aria-label="Focus parent" title="Focus parent"
         @click="focusNode(focusPath.slice(0, -1))">←</button>
       <ol ref="breadcrumbList">
