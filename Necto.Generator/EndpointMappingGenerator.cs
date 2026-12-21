@@ -30,12 +30,12 @@ public sealed partial class EndpointMappingGenerator : IIncrementalGenerator
     }
 
     private static Endpoint? ReadEndpoint(GeneratorSyntaxContext context, CancellationToken cancellationToken) =>
-        MinimalApiRegistration.FromName(context, cancellationToken) is { Id: { } id, Handler: { } handler }
-            ? CreateEndpoint(id, handler)
+        MinimalApiRegistration.FromName(context, cancellationToken) is { Id: { } id, Handler: { } handler } registration
+            ? CreateEndpoint(id, handler, registration.Pattern)
             : null;
 
-    private static Endpoint CreateEndpoint(string id, IMethodSymbol handler) =>
-        new(id, ReadResponse(handler).ToArray(), handler.Parameters.SelectMany(ReadRequest).ToArray());
+    private static Endpoint CreateEndpoint(string id, IMethodSymbol handler, string? route) =>
+        new(id, ReadResponse(handler).ToArray(), handler.Parameters.SelectMany(ReadRequest).ToArray(), Route: route);
 
     private static IEnumerable<Field> ReadResponse(IMethodSymbol handler) => ReadResponse(handler.ReturnType);
 
@@ -83,12 +83,14 @@ public sealed partial class EndpointMappingGenerator : IIncrementalGenerator
             yield break;
         foreach (var property in JsonProperties(type))
         {
-            var name = property.Name.Equals("Id", StringComparison.OrdinalIgnoreCase)
-                ? type.Name + "Id" : property.Name;
+            var entity = EntityName(type.Name);
+            var name = property.Name.Equals("Id", StringComparison.OrdinalIgnoreCase) && entity is not null
+                ? entity + "Id" : property.Name;
             var propertyType = NonNullable(property.Type);
             yield return new Field(propertyType, JsonName(property), name,
                 ValueKey(property), "", eachItem, path.Length > (eachItem ? 1 : 0) ? path : null,
-                type.Name + property.Name, type.ToDisplayString(), property.Name, ReadRelation(property), Attribute(property,"System.Text.Json.Serialization.JsonConverterAttribute") is not null);
+                entity is null ? null : entity + property.Name, type.ToDisplayString(), property.Name,
+                ReadRelation(property), Attribute(property,"System.Text.Json.Serialization.JsonConverterAttribute") is not null);
             if (IsScalar(propertyType) || IsTypedId(propertyType))
                 continue;
             var item = propertyType is IArrayTypeSymbol { Rank: 1 } array
@@ -256,7 +258,7 @@ public sealed partial class EndpointMappingGenerator : IIncrementalGenerator
         return new string(chars);
     }
 
-    private static string? Match(Field source, Field target)
+    private static string? Match(Field source, Field target, Endpoint consumer)
     {
         if (!SymbolEqualityComparer.Default.Equals(source.Type, target.Type))
             return null;
@@ -265,13 +267,63 @@ public sealed partial class EndpointMappingGenerator : IIncrementalGenerator
                 StringComparison.OrdinalIgnoreCase) && !ContainsSensitiveValue(source.Type) ? "attribute" : null;
         if (IsTypedId(source.Type))
             return ContainsSensitiveValue(source.Type) ? null : "type";
-        return IsScalar(source.Type)
-            && (SameName(source.ConventionName, target.ConventionName)
-                || SameName(source.ConventionName, target.WireName)
-                || SameName(source.QualifiedName, target.ConventionName)
-                || SameName(source.QualifiedName, target.WireName)
-                || (!SameName(source.WireName, "Id") && SameName(source.WireName, target.WireName)))
-            ? "name" : null;
+        if (!IsScalar(source.Type))
+            return null;
+
+        var qualifiedName = source.QualifiedName;
+        if (SameName(qualifiedName, target.ConventionName) || SameName(qualifiedName, target.WireName))
+            return "name";
+
+        // Keep named foreign keys such as AssetId usable across DTO boundaries.
+        if (source.ClrProperty is { } property && IdentifierName(property) is not null
+            && (SameName(property, target.ConventionName) || SameName(property, target.WireName)))
+            return "name";
+
+        var entity = EntityFromOwner(source.Owner);
+        var namesMatch = SameName(source.ConventionName, target.ConventionName)
+            || SameName(source.ConventionName, target.WireName)
+            || (!SameName(source.WireName, "Id") && SameName(source.WireName, target.WireName));
+        if (!namesMatch || entity is null)
+            return null;
+
+        return HasEntityContext(entity, target, consumer) ? "name" : null;
+    }
+
+    private static readonly string[] EntitySuffixes = { "Response", "Result", "Request", "Model" };
+
+    private static string? EntityName(string name)
+    {
+        foreach (var suffix in EntitySuffixes)
+        {
+            if (name.EndsWith(suffix, StringComparison.Ordinal))
+                return name.Length == suffix.Length ? null : name.Substring(0, name.Length - suffix.Length);
+        }
+        return name;
+    }
+
+    private static string? EntityFromOwner(string? owner)
+    {
+        if (owner is null)
+            return null;
+        var genericStart = owner.IndexOf('<');
+        if (genericStart >= 0)
+            owner = owner.Substring(0, genericStart);
+        return EntityName(owner.Substring(owner.LastIndexOf('.') + 1));
+    }
+
+    private static bool HasEntityContext(string entity, Field target, Endpoint consumer)
+    {
+        if (SameName(entity, EntityFromOwner(target.Owner)))
+            return true;
+
+        if (consumer.ResponseEntities.Contains(entity))
+            return true;
+
+        return consumer.RouteSegments.Any(segment =>
+            SameName(entity, segment) || SameName(entity + "s", segment)
+            || SameName(entity + "es", segment)
+            || (entity.EndsWith("y", StringComparison.OrdinalIgnoreCase)
+                && SameName(entity.Substring(0, entity.Length - 1) + "ies", segment)));
     }
 
     private static bool ContainsSensitiveValue(ITypeSymbol root)
@@ -336,7 +388,7 @@ public sealed partial class EndpointMappingGenerator : IIncrementalGenerator
         foreach (var consumer in ordered)
         foreach (var target in consumer.Request)
         {
-            if (producer == consumer || Match(source, target) is not { } match)
+            if (producer == consumer || Match(source, target, consumer) is not { } match)
                 continue;
             var suggestion = IsScalar(source.Type)
                 ? IdentifierName(source.ConventionName ?? "") ?? IdentifierName(target.ConventionName ?? "")
@@ -396,7 +448,14 @@ public sealed partial class EndpointMappingGenerator : IIncrementalGenerator
 
     private static string Literal(string? value) => value is null ? "null" : SymbolDisplay.FormatLiteral(value, quote: true);
 
-    private sealed record Endpoint(string Id, Field[] Response, Field[] Request, string? FastEndpointType = null);
+    private sealed record Endpoint(string Id, Field[] Response, Field[] Request, string? FastEndpointType = null, string? Route = null)
+    {
+        public HashSet<string> ResponseEntities { get; } = new(
+            Response.Where(field => field.ObjectPath is null).Select(field => EntityFromOwner(field.Owner)).OfType<string>(),
+            StringComparer.OrdinalIgnoreCase);
+
+        public string[] RouteSegments { get; } = Route?.Split('/') ?? Array.Empty<string>();
+    }
     private sealed record Field(
         ITypeSymbol Type, string? WireName, string? ConventionName, string? Key, string Location,
         bool EachItem = false, string?[]? ObjectPath = null, string? QualifiedName = null, string? Owner = null, string? ClrProperty = null, RelationHint? Relation = null, bool Opaque = false);

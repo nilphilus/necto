@@ -14,7 +14,7 @@ public sealed partial class EndpointMappingGenerator
             {
                 var registration = MinimalApiRegistration.FromName(ctx, ct);
                 return registration is { Id: { } id, Handler: { } handler }
-                    ? new ContractRegistration(CreateEndpoint(id, handler), registration.Location, handler)
+                    ? new ContractRegistration(CreateEndpoint(id, handler, registration.Pattern), registration.Location, handler)
                     : null;
             }).Where(static item => item is not null);
         context.RegisterSourceOutput(routes.Collect(), static (ctx, items) =>
