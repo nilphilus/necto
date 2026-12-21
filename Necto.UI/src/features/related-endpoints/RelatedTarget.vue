@@ -65,6 +65,7 @@ const ready = computed(() => props.canSend(props.target.operation, choices.value
     </div>
     <div class="destination-title">
       <strong>{{ target.operation.name }}</strong>
+      <small v-if="target.readiness?.total">{{ target.readiness.filled }}/{{ target.readiness.total }} required</small>
       <small v-if="target.server">Server: {{ target.server.url }}</small>
       <small v-if="target.operation.deprecated">Deprecated</small>
       <small v-if="target.preferred" class="link-origin">OpenAPI Link</small>
