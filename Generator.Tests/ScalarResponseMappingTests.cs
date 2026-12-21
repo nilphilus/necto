@@ -28,7 +28,7 @@ public sealed class ScalarResponseMappingTests
     {
         var mappings = Generate("""
             app.MapGet("/report", GetReport).WithName("Report");
-            app.MapGet("/report/{path}", (string path) => path).WithName("Detail");
+            app.MapGet("/items/{path}", (string path) => path).WithName("Detail");
             Microsoft.AspNetCore.Http.HttpResults.Results<
                 Microsoft.AspNetCore.Http.HttpResults.Ok<Report>,
                 Microsoft.AspNetCore.Http.HttpResults.Created<Report>> GetReport() =>

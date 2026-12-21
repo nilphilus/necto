@@ -4,7 +4,7 @@ using Microsoft.CodeAnalysis.Operations;
 
 namespace Necto.Generator;
 
-internal sealed record MinimalApiRegistration(string? Id, Location Location, IMethodSymbol? Handler)
+internal sealed record MinimalApiRegistration(string? Id, Location Location, IMethodSymbol? Handler, string? Pattern)
 {
     private const string RouteExtensions = "Microsoft.AspNetCore.Builder.EndpointRouteBuilderExtensions";
     private const string ConventionExtensions = "Microsoft.AspNetCore.Builder.RoutingEndpointConventionBuilderExtensions";
@@ -34,7 +34,7 @@ internal sealed record MinimalApiRegistration(string? Id, Location Location, IMe
         {
             if (model.GetOperation(call, token) is IInvocationOperation route && IsRoute(route) &&
                 (!mappedMethodsOnly || route.TargetMethod.Name is "MapGet" or "MapPost" or "MapPut" or "MapPatch" or "MapDelete" or "MapMethods"))
-                return new(id, invocation.GetLocation(), HandlerOf(route));
+                return new(id, invocation.GetLocation(), HandlerOf(route), PatternOf(route));
 
             receiver = member.Expression;
         }
@@ -62,8 +62,12 @@ internal sealed record MinimalApiRegistration(string? Id, Location Location, IMe
             current = next;
         }
 
-        return new(string.IsNullOrWhiteSpace(id) ? null : id, invocation.GetLocation(), HandlerOf(route));
+        return new(string.IsNullOrWhiteSpace(id) ? null : id, invocation.GetLocation(), HandlerOf(route), PatternOf(route));
     }
+
+    private static string? PatternOf(IInvocationOperation route) =>
+        route.Arguments.FirstOrDefault(argument => argument.Parameter?.Name == "pattern")
+            ?.Value.ConstantValue is { HasValue: true, Value: string pattern } ? pattern : null;
 
     private static IMethodSymbol? HandlerOf(IInvocationOperation route)
     {

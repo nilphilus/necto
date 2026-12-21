@@ -28,9 +28,10 @@ public sealed partial class EndpointMappingGenerator
             foreach(var consumer in unique)
             {
                 if(producer==consumer)continue;
-                foreach(var target in consumer.Handler!.Parameters.SelectMany(ReadRequest))
+                var consumerEndpoint = CreateEndpoint(consumer.Id!, consumer.Handler!, consumer.Pattern);
+                foreach(var target in consumerEndpoint.Request)
                 {
-                    var sources=ReadResponse(producer.Handler!).Where(source=>Match(source,target) is not null)
+                    var sources=ReadResponse(producer.Handler!).Where(source=>Match(source,target,consumerEndpoint) is not null)
                         .Select(source=>string.Join("/",source.ObjectPath??Array.Empty<string?>())+"|"+source.EachItem+"|"+source.WireName).Distinct().Take(2).Count();
                     if(sources>1)production.ReportDiagnostic(Diagnostic.Create(AmbiguousSource,consumer.Location,producer.Id,consumer.Id,target.WireName??"body"));
                 }
