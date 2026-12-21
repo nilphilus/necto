@@ -3,6 +3,7 @@ import { tablePreferenceKey, rememberColumns } from './previewPreferences.js'
 import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from 'vue';
 import { tableColumns, tableCell, discoverTableColumns, contractTableColumns } from './collectionTable.js';
 import { pageRange, PREVIEW_PAGE_SIZE } from '../request-runner/preview.js';
+import PreviewIcon from '../request-runner/PreviewIcon.vue'
 import PreviewPager from '../request-runner/PreviewPager.vue';
 import { matchesPath } from '../related-endpoints/mappings.js';
 const props = defineProps({
@@ -14,9 +15,11 @@ const props = defineProps({
   selected: Array,
   operation: Object,
   status: [String, Number],
-  contentType: String
+  contentType: String,
+  showCopy: Boolean,
+  copiedPath: String
 });
-const emit = defineEmits(['select', 'inspect']);
+const emit = defineEmits(['select', 'inspect', 'copy-value']);
 const rowMenu = ref(null), rowMenuElement = ref(null)
 let menuTrigger
 async function openRowMenu(row, event) {
@@ -128,7 +131,19 @@ const active = (path) =>
           >
             <th>{{ row.index + 1 }}</th>
             <td v-for="name in visibleColumns" :key="name">
-              {{ tableCell(row.value?.[name]) }}
+              <div v-if="showCopy && Object.hasOwn(row.value ?? {}, name)" class="cell-with-copy">
+                <span>{{ tableCell(row.value[name]) }}</span>
+                <button
+                  type="button"
+                  class="copy-cell"
+                  :aria-label="`Copy value of ${name} in row ${row.index + 1}`"
+                  :title="copiedPath === JSON.stringify([...row.path, name]) ? 'Value copied' : 'Copy value'"
+                  @click="emit('copy-value', row.value[name], [...row.path, name])"
+                >
+                  <PreviewIcon name="copy" />
+                </button>
+              </div>
+              <template v-else>{{ tableCell(row.value?.[name]) }}</template>
             </td>
             <td class="row-actions">
               <button type="button" class="mobile-row-trigger" :aria-label="`Actions for row ${row.index + 1}`" aria-haspopup="menu" :aria-expanded="rowMenu?.row.index === row.index" @click="openRowMenu(row, $event)">⋯</button>
@@ -178,6 +193,24 @@ const active = (path) =>
   background: #182420;
   color: #e7f3eb;
   font-size: 0.8rem;
+}
+.cell-with-copy {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.cell-with-copy span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+button.copy-cell {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  margin: 0;
 }
 .collection-table details {
   margin-bottom: 0.5rem;

@@ -504,18 +504,18 @@ function closeDetails(event) {
           </p>
         </div>
       </details>
-      <div v-if="result.json !== undefined && !raw && !table" class="preview-icon-settings" role="group" aria-label="Preview icons">
+      <div v-if="result.json !== undefined && !raw" class="preview-icon-settings" role="group" aria-label="Response icons">
         <button type="button" aria-label="Show Copy value icons" :aria-pressed="appearance.showPreviewCopy"
           :title="appearance.showPreviewCopy ? 'Hide Copy value icons' : 'Show Copy value icons'"
           @click="appearance.showPreviewCopy = !appearance.showPreviewCopy">
           <PreviewIcon name="copy" />
         </button>
-        <button type="button" aria-label="Show Expand All Children icons" :aria-pressed="appearance.showPreviewExpand"
+        <button v-if="!table" type="button" aria-label="Show Expand All Children icons" :aria-pressed="appearance.showPreviewExpand"
           :title="appearance.showPreviewExpand ? 'Hide Expand All Children icons' : 'Show Expand All Children icons'"
           @click="appearance.showPreviewExpand = !appearance.showPreviewExpand">
           <PreviewIcon name="expand" />
         </button>
-        <button type="button" aria-label="Show Focus icons" :aria-pressed="appearance.showPreviewFocus"
+        <button v-if="!table" type="button" aria-label="Show Focus icons" :aria-pressed="appearance.showPreviewFocus"
           :title="appearance.showPreviewFocus ? 'Hide Focus icons' : 'Show Focus icons'"
           @click="appearance.showPreviewFocus = !appearance.showPreviewFocus">
           <PreviewIcon name="focus" />
@@ -582,6 +582,9 @@ function closeDetails(event) {
         :can-select="canSelect"
       :selected="result.selectedPath"
       @select="selectPath"
+      :show-copy="appearance.showPreviewCopy"
+      :copied-path="copiedPath"
+      @copy-value="copyValue"
       @inspect="inspectRow"
     />
     <div
