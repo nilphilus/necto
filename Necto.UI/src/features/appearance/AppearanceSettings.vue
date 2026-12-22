@@ -36,6 +36,11 @@ defineProps({ appearance: { type: Object, required: true } })
       <label><input v-model="appearance.showPreviewFocus" type="checkbox"> Show Focus icons</label>
     </fieldset>
     <fieldset>
+      <legend>Next requests</legend>
+      <label><input v-model="appearance.showNextRequestTagFilter" type="checkbox"> Show Tag filter</label>
+      <label><input v-model="appearance.showNextRequestReturnsFilter" type="checkbox"> Show Returns filter</label>
+    </fieldset>
+    <fieldset>
       <legend>Panel widths on desktop</legend>
       <label for="appearance-catalog-width">Endpoint catalog <output>{{ appearance.catalogWidth }} px</output></label>
       <input id="appearance-catalog-width" v-model.number="appearance.catalogWidth" type="range" min="180" max="360">
