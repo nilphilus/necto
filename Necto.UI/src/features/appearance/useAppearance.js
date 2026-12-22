@@ -20,6 +20,8 @@ export function useAppearance() {
   const appearance = reactive({
     theme: themes.includes(saved?.theme) ? saved.theme : defaults.theme,
     pinNextRequests: typeof saved?.pinNextRequests === 'boolean' ? saved.pinNextRequests : defaults.pinNextRequests,
+    showNextRequestTagFilter: saved?.showNextRequestTagFilter !== false,
+    showNextRequestReturnsFilter: saved?.showNextRequestReturnsFilter !== false,
     showPreviewCopy: saved?.showPreviewCopy !== false,
     showPreviewExpand: saved?.showPreviewExpand !== false,
     showPreviewFocus: saved?.showPreviewFocus !== false,
